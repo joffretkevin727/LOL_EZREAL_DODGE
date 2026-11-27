@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { GameCommand } from '../core/engine/Types';
+import { GameCommand, SpellKey } from '../core/engine/Types';
 
 export interface InputCallbacks {
   onCommand: (cmd: GameCommand) => void;
   onMoveClickVisual: (x: number, z: number) => void;
   onToggleCameraLock: () => void;
   onCenterCameraHold: (active: boolean) => void;
+  onCameraDrag: (dx: number, dy: number) => void;
   onZoomDelta: (deltaY: number) => void;
 }
 
@@ -16,6 +17,9 @@ export class InputController {
   private readonly hitPoint = new THREE.Vector3();
 
   private isRightMouseDown = false;
+  private isMiddleMouseDown = false;
+  private lastDragX = 0;
+  private lastDragY = 0;
   private holdMoveCooldown = 0;
 
   public readonly pointerScreen = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -35,25 +39,36 @@ export class InputController {
     if (this.holdMoveCooldown <= 0) {
       const world = this.raycastGround(this.pointerScreen.x, this.pointerScreen.y);
       if (world) {
-        this.callbacks.onCommand({ type: 'MOVE', target: { x: world.x, z: world.z } });
+        this.callbacks.onCommand({ type: 'RIGHT_CLICK', target: { x: world.x, z: world.z } });
       }
-      this.holdMoveCooldown = 0.05; // 20 Hz lors du maintien du clic droit
+      this.holdMoveCooldown = 0.05;
     }
   }
 
   private bindEvents(): void {
     this.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.domElement.addEventListener('auxclick', (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
 
     this.domElement.addEventListener('pointerdown', (e) => {
       this.pointerScreen.x = e.clientX;
       this.pointerScreen.y = e.clientY;
+
+      if (e.button === 1) {
+        e.preventDefault();
+        this.isMiddleMouseDown = true;
+        this.lastDragX = e.clientX;
+        this.lastDragY = e.clientY;
+        return;
+      }
 
       if (e.button === 2) {
         this.isRightMouseDown = true;
         this.holdMoveCooldown = 0.08;
         const world = this.raycastGround(e.clientX, e.clientY);
         if (world) {
-          this.callbacks.onCommand({ type: 'MOVE', target: { x: world.x, z: world.z } });
+          this.callbacks.onCommand({ type: 'RIGHT_CLICK', target: { x: world.x, z: world.z } });
           this.callbacks.onMoveClickVisual(world.x, world.z);
         }
       }
@@ -62,12 +77,19 @@ export class InputController {
     window.addEventListener('pointermove', (e) => {
       this.pointerScreen.x = e.clientX;
       this.pointerScreen.y = e.clientY;
+
+      if (this.isMiddleMouseDown) {
+        const dx = e.clientX - this.lastDragX;
+        const dy = e.clientY - this.lastDragY;
+        this.lastDragX = e.clientX;
+        this.lastDragY = e.clientY;
+        this.callbacks.onCameraDrag(dx, dy);
+      }
     });
 
     window.addEventListener('pointerup', (e) => {
-      if (e.button === 2) {
-        this.isRightMouseDown = false;
-      }
+      if (e.button === 2) this.isRightMouseDown = false;
+      if (e.button === 1) this.isMiddleMouseDown = false;
     });
 
     this.domElement.addEventListener(
@@ -81,13 +103,27 @@ export class InputController {
 
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
-      const code = e.code;
 
-      if (code === 'KeyS') {
+      const spellMap: Record<string, SpellKey> = {
+        KeyQ: 'Q',
+        KeyW: 'W',
+        KeyE: 'E',
+      };
+
+      const spell = spellMap[e.code];
+      if (spell) {
+        const world = this.raycastGround(this.pointerScreen.x, this.pointerScreen.y);
+        if (world) {
+          this.callbacks.onCommand({ type: 'CAST', spell, target: { x: world.x, z: world.z } });
+        }
+        return;
+      }
+
+      if (e.code === 'KeyS') {
         this.callbacks.onCommand({ type: 'STOP' });
-      } else if (code === 'KeyY') {
+      } else if (e.code === 'KeyY') {
         this.callbacks.onToggleCameraLock();
-      } else if (code === 'Space') {
+      } else if (e.code === 'Space') {
         e.preventDefault();
         this.callbacks.onCenterCameraHold(true);
       }

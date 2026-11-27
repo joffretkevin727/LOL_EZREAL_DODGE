@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { GameState } from '../core/engine/Types';
+import { GameState, SimEvent } from '../core/engine/Types';
 import { AvatarView } from './avatars/AvatarView';
 import { PlaceholderAvatarView } from './avatars/PlaceholderAvatarView';
 import { ClickIndicator } from './effects/ClickIndicator';
+import { VfxManager } from './effects/VfxManager';
+import { EntityRenderer } from './entities/EntityRenderer';
 import { LolCameraController } from './LolCameraController';
 
 export class SceneManager {
@@ -12,6 +14,8 @@ export class SceneManager {
 
   private readonly playerAvatar: AvatarView;
   private readonly clickIndicator: ClickIndicator;
+  private readonly entityRenderer: EntityRenderer;
+  private readonly vfxManager: VfxManager;
 
   constructor(container: HTMLElement, initialState: GameState) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -36,6 +40,9 @@ export class SceneManager {
     this.clickIndicator = new ClickIndicator();
     this.scene.add(this.clickIndicator.mesh);
 
+    this.entityRenderer = new EntityRenderer(this.scene);
+    this.vfxManager = new VfxManager(this.scene);
+
     window.addEventListener('resize', () => {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.cameraController.resize(window.innerWidth / window.innerHeight);
@@ -46,12 +53,24 @@ export class SceneManager {
     this.clickIndicator.trigger(x, z);
   }
 
+  public projectToScreen(x: number, y: number, z: number): { x: number; y: number } {
+    const v = new THREE.Vector3(x, y, z).project(this.cameraController.camera);
+    return {
+      x: (v.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+    };
+  }
+
   public render(
     state: GameState,
+    events: SimEvent[],
     dt: number,
     pointerScreen: { x: number; y: number }
   ): void {
     this.playerAvatar.sync(state.player, dt);
+    this.entityRenderer.sync(state.enemies, state.projectiles, dt);
+    this.vfxManager.consume(events);
+    this.vfxManager.update(dt);
     this.clickIndicator.update(dt);
     this.cameraController.update(dt, state.player.position, pointerScreen, state.arena.radius);
 
@@ -77,7 +96,6 @@ export class SceneManager {
   }
 
   private buildArena(radius: number): void {
-    // Disque de sol principal
     const floorGeo = new THREE.CircleGeometry(radius, 64);
     floorGeo.rotateX(-Math.PI / 2);
     const floorMat = new THREE.MeshStandardMaterial({
@@ -89,7 +107,6 @@ export class SceneManager {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    // Bordure dorée de l'arène
     const borderGeo = new THREE.RingGeometry(radius - 0.15, radius + 0.15, 64);
     borderGeo.rotateX(-Math.PI / 2);
     const borderMat = new THREE.MeshBasicMaterial({ color: 0xc89b3c });
@@ -97,7 +114,6 @@ export class SceneManager {
     border.position.y = 0.015;
     this.scene.add(border);
 
-    // Grille métrique discrète (1 carreau = 2 unités = 200 unités LoL)
     const grid = new THREE.GridHelper(radius * 2, radius, 0x264166, 0x1b304d);
     grid.position.y = 0.01;
     this.scene.add(grid);

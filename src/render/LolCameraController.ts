@@ -6,15 +6,14 @@ export class LolCameraController {
   public isLocked = true;
   private isCenterHeld = false;
 
-  private readonly focusPoint = new THREE.Vector3(0, 0, 0);
+  private readonly focusPoint = new THREE.Vector3(0, 0, 4);
   private distance = 22;
   private readonly minDistance = 12;
   private readonly maxDistance = 32;
 
-  // Angle typique de LoL (~55° depuis l'horizontale)
   private readonly pitchRad = THREE.MathUtils.degToRad(56);
-  private readonly edgeScrollMargin = 24; // pixels
-  private readonly edgeScrollSpeed = 24; // unités/seconde
+  private readonly edgeScrollMargin = 24;
+  private readonly edgeScrollSpeed = 24;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(42, aspect, 0.5, 150);
@@ -39,6 +38,18 @@ export class LolCameraController {
     this.distance = THREE.MathUtils.clamp(this.distance + step, this.minDistance, this.maxDistance);
   }
 
+  public panByScreenDelta(dx: number, dy: number, arenaRadius: number): void {
+    // Le drag molette passe automatiquement en caméra libre pour un contrôle immédiat
+    this.isLocked = false;
+    const scale = this.distance * 0.00145;
+    this.focusPoint.x -= dx * scale;
+    this.focusPoint.z -= dy * scale * 1.25;
+
+    const maxPan = arenaRadius + 4;
+    this.focusPoint.x = THREE.MathUtils.clamp(this.focusPoint.x, -maxPan, maxPan);
+    this.focusPoint.z = THREE.MathUtils.clamp(this.focusPoint.z, -maxPan, maxPan);
+  }
+
   public update(
     dt: number,
     playerPos: Vec2Like,
@@ -50,7 +61,6 @@ export class LolCameraController {
       this.focusPoint.x = THREE.MathUtils.lerp(this.focusPoint.x, playerPos.x, followRate);
       this.focusPoint.z = THREE.MathUtils.lerp(this.focusPoint.z, playerPos.z, followRate);
     } else {
-      // Edge-panning en mode caméra libre
       const w = window.innerWidth;
       const h = window.innerHeight;
       let moveX = 0;
