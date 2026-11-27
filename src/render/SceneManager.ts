@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GameState, SimEvent } from '../core/engine/Types';
 import { AvatarView } from './avatars/AvatarView';
-import { PlaceholderAvatarView } from './avatars/PlaceholderAvatarView';
+import { GltfEzrealView } from './avatars/GltfEzrealView';
 import { ClickIndicator } from './effects/ClickIndicator';
 import { VfxManager } from './effects/VfxManager';
 import { EntityRenderer } from './entities/EntityRenderer';
@@ -36,7 +36,7 @@ export class SceneManager {
     this.setupLighting();
     this.buildArena(initialState.arena.radius);
 
-    this.playerAvatar = new PlaceholderAvatarView(initialState.player.radius);
+    this.playerAvatar = new GltfEzrealView(initialState.player.radius);
     this.scene.add(this.playerAvatar.root);
 
     this.clickIndicator = new ClickIndicator();
