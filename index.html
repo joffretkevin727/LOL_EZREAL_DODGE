@@ -132,12 +132,98 @@
         transform: translate(-50%, -50%);
         will-change: transform, opacity;
       }
+      #hud-wave {
+        position: fixed;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 18px;
+        padding: 8px 18px;
+        background: rgba(9, 20, 40, 0.85);
+        border: 1px solid rgba(200, 155, 60, 0.55);
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        pointer-events: none;
+      }
+      #hud-hp-wrap {
+        position: fixed;
+        bottom: 132px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 280px;
+        height: 22px;
+        background: rgba(9, 20, 40, 0.9);
+        border: 1px solid #c89b3c;
+        border-radius: 5px;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      #hud-hp-fill {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(90deg, #1ea85c, #2ecc71);
+        transition: width 0.08s linear;
+      }
+      #hud-hp-text {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+        text-shadow: 0 1px 3px #000;
+      }
+      #game-over-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(5, 10, 20, 0.82);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        z-index: 20;
+      }
+      #game-over-overlay.visible {
+        display: flex;
+      }
+      #game-over-overlay h1 {
+        color: #ff4d4f;
+        font-size: 42px;
+        letter-spacing: 2px;
+      }
+      #btn-restart {
+        padding: 12px 26px;
+        font-size: 15px;
+        font-weight: 700;
+        color: #091428;
+        background: #c89b3c;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      #btn-restart:hover {
+        background: #e5b853;
+      }
     </style>
   </head>
   <body>
     <div id="app"></div>
     <div id="damage-layer"></div>
     <div id="hud-debug"></div>
+    <div id="hud-wave"></div>
+    <div id="hud-hp-wrap">
+      <div id="hud-hp-fill"></div>
+      <div id="hud-hp-text"></div>
+    </div>
+    <div id="game-over-overlay">
+      <h1>DÉFAITE</h1>
+      <div id="game-over-stats"></div>
+      <button id="btn-restart">Rejouer (R)</button>
+    </div>
     <div id="hud-spells"></div>
     <div id="hud-controls">
       <span class="accent">Clic droit</span> : Bouger / Attaquer &nbsp;|&nbsp;

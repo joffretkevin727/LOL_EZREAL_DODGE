@@ -126,6 +126,8 @@ export class InputController {
       } else if (e.code === 'Space') {
         e.preventDefault();
         this.callbacks.onCenterCameraHold(true);
+      } else if (e.code === 'KeyR') {
+        this.callbacks.onCommand({ type: 'RESTART' });
       }
     });
 

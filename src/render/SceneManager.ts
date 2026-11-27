@@ -6,6 +6,7 @@ import { ClickIndicator } from './effects/ClickIndicator';
 import { VfxManager } from './effects/VfxManager';
 import { EntityRenderer } from './entities/EntityRenderer';
 import { LolCameraController } from './LolCameraController';
+import { TelegraphRenderer } from './effects/TelegraphRenderer';
 
 export class SceneManager {
   public readonly renderer: THREE.WebGLRenderer;
@@ -16,6 +17,7 @@ export class SceneManager {
   private readonly clickIndicator: ClickIndicator;
   private readonly entityRenderer: EntityRenderer;
   private readonly vfxManager: VfxManager;
+  private readonly telegraphRenderer: TelegraphRenderer;
 
   constructor(container: HTMLElement, initialState: GameState) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -42,6 +44,7 @@ export class SceneManager {
 
     this.entityRenderer = new EntityRenderer(this.scene);
     this.vfxManager = new VfxManager(this.scene);
+    this.telegraphRenderer = new TelegraphRenderer(this.scene);
 
     window.addEventListener('resize', () => {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -69,6 +72,7 @@ export class SceneManager {
   ): void {
     this.playerAvatar.sync(state.player, dt);
     this.entityRenderer.sync(state.enemies, state.projectiles, dt);
+    this.telegraphRenderer.sync(state.telegraphs);
     this.vfxManager.consume(events);
     this.vfxManager.update(dt);
     this.clickIndicator.update(dt);

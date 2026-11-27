@@ -3,40 +3,63 @@ import {
   EnemyState,
   GameCommand,
   GameState,
-  ProjectileKind,
   ProjectileState,
   SimEvent,
   SpellKey,
 } from './Types';
+import { WaveDirector } from './WaveDirector';
 
 const STOP_EPSILON = 0.05;
 
 const SPELL_CONFIG = {
-  Q: { cd: 4.5, castTime: 0.2, range: 11.5, speed: 22, radius: 0.45, damage: 95, cdrOnHit: 1.5 },
-  W: { cd: 8.0, castTime: 0.2, range: 11.5, speed: 17, radius: 0.65, markDuration: 4.0, bonusDamage: 120 },
-  E: { cd: 14.0, castTime: 0.18, blinkRange: 4.75, boltRange: 7.5, boltSpeed: 24, boltRadius: 0.35, damage: 85 },
+  Q: { cd: 4.5, castTime: 0.18, range: 11.5, speed: 22, radius: 0.45, damage: 95, cdrOnHit: 1.5 },
+  W: { cd: 8.0, castTime: 0.18, range: 11.5, speed: 17, radius: 0.65, markDuration: 4.0, bonusDamage: 120 },
+  E: { cd: 13.0, castTime: 0.16, blinkRange: 4.8, boltRange: 7.5, boltSpeed: 24, boltRadius: 0.35, damage: 85 },
   AA: { speed: 20, radius: 0.25, damage: 65 },
+} as const;
+
+const ENEMY_ATTACK = {
+  MELEE_SLAM_RADIUS: 1.65,
+  MELEE_DAMAGE: 125,
+  MELEE_CD: 1.6,
+  RANGED_SPEED: 14.5,
+  RANGED_RANGE: 13.5,
+  RANGED_RADIUS: 0.42,
+  RANGED_DAMAGE: 115,
+  RANGED_CD: 2.3,
 } as const;
 
 export class Simulation {
   public readonly state: GameState;
+  private readonly waveDirector = new WaveDirector();
   private commandQueue: GameCommand[] = [];
   private events: SimEvent[] = [];
   private nextEntityId = 1;
 
   constructor() {
-    this.state = {
+    this.state = this.createInitialState();
+  }
+
+  private createInitialState(): GameState {
+    return {
       tick: 0,
       elapsedTime: 0,
+      phase: 'PLAYING',
+      wave: 0,
+      kills: 0,
+      dodges: 0,
       arena: { radius: 18 },
       player: {
-        position: new Vec2(0, 4),
+        position: new Vec2(0, 0),
         targetPosition: null,
         targetEnemyId: null,
-        facingAngle: Math.PI,
+        facingAngle: 0,
         radius: 0.65,
-        moveSpeed: 5.2,
+        moveSpeed: 5.3,
         turnSpeed: 18,
+        hp: 650,
+        maxHp: 650,
+        hitFlashTimer: 0,
         attackRange: 5.5,
         baseAttackSpeed: 0.85,
         attackCooldown: 0,
@@ -52,9 +75,29 @@ export class Simulation {
       },
       enemies: [],
       projectiles: [],
+      telegraphs: [],
     };
+  }
 
-    this.spawnTrainingDummies();
+  public reset(): void {
+    const fresh = this.createInitialState();
+    this.state.tick = fresh.tick;
+    this.state.elapsedTime = fresh.elapsedTime;
+    this.state.phase = 'PLAYING';
+    this.state.wave = 0;
+    this.state.kills = 0;
+    this.state.dodges = 0;
+    Object.assign(this.state.player, fresh.player);
+    this.state.player.position.set(0, 0);
+    this.state.player.cooldowns.Q = 0;
+    this.state.player.cooldowns.W = 0;
+    this.state.player.cooldowns.E = 0;
+    this.state.enemies.length = 0;
+    this.state.projectiles.length = 0;
+    this.state.telegraphs.length = 0;
+    this.commandQueue.length = 0;
+    this.events.length = 0;
+    this.waveDirector.reset();
   }
 
   public getEffectiveAttackSpeed(): number {
@@ -74,37 +117,34 @@ export class Simulation {
   }
 
   public step(dt: number): void {
+    if (this.state.phase === 'GAME_OVER') {
+      for (const cmd of this.commandQueue) {
+        if (cmd.type === 'RESTART') {
+          this.reset();
+          break;
+        }
+      }
+      this.commandQueue.length = 0;
+      return;
+    }
+
     this.updateTimers(dt);
     this.processCommands();
     this.updatePendingCast(dt);
     this.updatePlayerMovementAndAutoAttack(dt);
+
+    this.waveDirector.update(
+      dt,
+      this.state,
+      () => this.nextEntityId++,
+      (wave) => this.events.push({ type: 'WAVE_START', wave })
+    );
+
+    this.updateEnemiesAI(dt);
     this.updateProjectiles(dt);
-    this.updateEnemies(dt);
 
     this.state.tick += 1;
     this.state.elapsedTime += dt;
-  }
-
-  private spawnTrainingDummies(): void {
-    const positions = [
-      { x: 0, z: -4 },
-      { x: -5.5, z: -2.5 },
-      { x: 5.5, z: -2.5 },
-    ];
-
-    for (const p of positions) {
-      this.state.enemies.push({
-        id: this.nextEntityId++,
-        position: new Vec2(p.x, p.z),
-        radius: 0.75,
-        hp: 1000,
-        maxHp: 1000,
-        wMarkTimer: 0,
-        hitFlashTimer: 0,
-        outOfCombatTimer: 0,
-        isDummy: true,
-      });
-    }
   }
 
   private updateTimers(dt: number): void {
@@ -114,12 +154,11 @@ export class Simulation {
     player.cooldowns.Q = Math.max(0, player.cooldowns.Q - dt);
     player.cooldowns.W = Math.max(0, player.cooldowns.W - dt);
     player.cooldowns.E = Math.max(0, player.cooldowns.E - dt);
+    player.hitFlashTimer = Math.max(0, player.hitFlashTimer - dt);
 
     if (player.passiveTimer > 0) {
       player.passiveTimer = Math.max(0, player.passiveTimer - dt);
-      if (player.passiveTimer === 0) {
-        player.passiveStacks = 0;
-      }
+      if (player.passiveTimer === 0) player.passiveStacks = 0;
     }
 
     if (player.animTimer > 0) {
@@ -131,14 +170,15 @@ export class Simulation {
     const { player } = this.state;
 
     for (const cmd of this.commandQueue) {
-      if (cmd.type === 'STOP') {
+      if (cmd.type === 'RESTART') {
+        this.reset();
+        return;
+      } else if (cmd.type === 'STOP') {
         player.targetPosition = null;
         player.targetEnemyId = null;
-        if (!player.pendingCast) {
-          player.animState = 'IDLE';
-        }
+        if (!player.pendingCast) player.animState = 'IDLE';
       } else if (cmd.type === 'RIGHT_CLICK') {
-        const clickedEnemy = this.findEnemyAt(cmd.target.x, cmd.target.z, 0.45);
+        const clickedEnemy = this.findEnemyAt(cmd.target.x, cmd.target.z, 0.5);
         if (clickedEnemy) {
           player.targetEnemyId = clickedEnemy.id;
           player.targetPosition = null;
@@ -182,9 +222,9 @@ export class Simulation {
     player.cooldowns[spell] = player.maxCooldowns[spell];
 
     if (spell === 'Q') {
-      this.fireSkillshot('Q', target, SPELL_CONFIG.Q.speed, SPELL_CONFIG.Q.range, SPELL_CONFIG.Q.radius, SPELL_CONFIG.Q.damage);
+      this.firePlayerSkillshot('Q', target, SPELL_CONFIG.Q.speed, SPELL_CONFIG.Q.range, SPELL_CONFIG.Q.radius, SPELL_CONFIG.Q.damage);
     } else if (spell === 'W') {
-      this.fireSkillshot('W', target, SPELL_CONFIG.W.speed, SPELL_CONFIG.W.range, SPELL_CONFIG.W.radius, 0);
+      this.firePlayerSkillshot('W', target, SPELL_CONFIG.W.speed, SPELL_CONFIG.W.range, SPELL_CONFIG.W.radius, 0);
     } else if (spell === 'E') {
       this.executeArcaneShift(target);
     }
@@ -211,7 +251,6 @@ export class Simulation {
     player.position.copy(clamped);
     this.events.push({ type: 'BLINK', from, to: { x: clamped.x, z: clamped.z } });
 
-    // Priorité absolue à un ennemi marqué par W à portée, sinon le plus proche
     const targetEnemy = this.findArcaneShiftTarget(SPELL_CONFIG.E.boltRange);
     if (targetEnemy) {
       player.facingAngle = Vec2.angleBetween(player.position, targetEnemy.position);
@@ -253,7 +292,6 @@ export class Simulation {
     const { player } = this.state;
     if (player.pendingCast) return;
 
-    // 1. Si une cible ennemie est verrouillée au clic droit
     if (player.targetEnemyId !== null) {
       const enemy = this.state.enemies.find((e) => e.id === player.targetEnemyId);
       if (!enemy) {
@@ -283,13 +321,11 @@ export class Simulation {
           return;
         }
 
-        // Trop loin : on avance vers la cible
         this.movePlayerTowards(enemy.position, dt);
         return;
       }
     }
 
-    // 2. Sinon, déplacement libre vers targetPosition
     if (!player.targetPosition) {
       if (player.animTimer <= 0) player.animState = 'IDLE';
       return;
@@ -319,12 +355,151 @@ export class Simulation {
     const stepDist = Math.min(dist, player.moveSpeed * dt);
     player.position.x += (dx / dist) * stepDist;
     player.position.z += (dz / dist) * stepDist;
-    if (player.animTimer <= 0) {
-      player.animState = 'MOVE';
+    if (player.animTimer <= 0) player.animState = 'MOVE';
+  }
+
+  private updateEnemiesAI(dt: number): void {
+    const { enemies, player, telegraphs } = this.state;
+    telegraphs.length = 0;
+
+    for (const enemy of enemies) {
+      if (enemy.wMarkTimer > 0) enemy.wMarkTimer = Math.max(0, enemy.wMarkTimer - dt);
+      if (enemy.hitFlashTimer > 0) enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
+      if (enemy.attackCooldown > 0) enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
+
+      const distToPlayer = enemy.position.distanceTo(player.position);
+
+      if (enemy.aiState === 'WINDUP') {
+        enemy.windupTimer -= dt;
+        const progress = 1 - Math.max(0, enemy.windupTimer) / enemy.windupDuration;
+
+        if (enemy.kind === 'MELEE') {
+          telegraphs.push({
+            id: enemy.id,
+            shape: 'CIRCLE',
+            origin: enemy.aimPoint,
+            direction: new Vec2(0, 1),
+            radius: ENEMY_ATTACK.MELEE_SLAM_RADIUS,
+            width: 0,
+            length: 0,
+            progress,
+          });
+        } else {
+          const dx = enemy.aimPoint.x - enemy.position.x;
+          const dz = enemy.aimPoint.z - enemy.position.z;
+          const len = Math.hypot(dx, dz) || 1;
+          telegraphs.push({
+            id: enemy.id,
+            shape: 'LINE',
+            origin: enemy.position,
+            direction: new Vec2(dx / len, dz / len),
+            radius: 0,
+            width: ENEMY_ATTACK.RANGED_RADIUS * 2.1,
+            length: ENEMY_ATTACK.RANGED_RANGE,
+            progress,
+          });
+        }
+
+        if (enemy.windupTimer <= 0) {
+          this.resolveEnemyAttack(enemy);
+          enemy.aiState = 'CHASE';
+        }
+        continue;
+      }
+
+      // État CHASE
+      const desiredAngle = Vec2.angleBetween(enemy.position, player.position);
+      enemy.facingAngle = lerpAngle(enemy.facingAngle, desiredAngle, 10 * dt);
+
+      if (distToPlayer <= enemy.attackRange && enemy.attackCooldown <= 0) {
+        enemy.aiState = 'WINDUP';
+        enemy.windupTimer = enemy.windupDuration;
+        enemy.aimPoint.copy(player.position);
+        continue;
+      }
+
+      // Déplacement vers Ezreal (les tireurs s'arrêtent à portée confortable)
+      const desiredStopDist = enemy.kind === 'RANGED' ? enemy.attackRange * 0.85 : enemy.radius + player.radius + 0.4;
+      if (distToPlayer > desiredStopDist) {
+        const dx = (player.position.x - enemy.position.x) / distToPlayer;
+        const dz = (player.position.z - enemy.position.z) / distToPlayer;
+        enemy.position.x += dx * enemy.moveSpeed * dt;
+        enemy.position.z += dz * enemy.moveSpeed * dt;
+      }
+    }
+
+    // Légère séparation entre robots pour éviter qu'ils ne se superposent
+    for (let i = 0; i < enemies.length; i++) {
+      for (let j = i + 1; j < enemies.length; j++) {
+        const a = enemies[i];
+        const b = enemies[j];
+        const dx = b.position.x - a.position.x;
+        const dz = b.position.z - a.position.z;
+        const dist = Math.hypot(dx, dz);
+        const minDist = a.radius + b.radius + 0.2;
+        if (dist > 0.001 && dist < minDist) {
+          const push = (minDist - dist) * 0.5;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          a.position.x -= nx * push;
+          a.position.z -= nz * push;
+          b.position.x += nx * push;
+          b.position.z += nz * push;
+        }
+      }
     }
   }
 
-  private fireSkillshot(
+  private resolveEnemyAttack(enemy: EnemyState): void {
+    const { player } = this.state;
+
+    if (enemy.kind === 'MELEE') {
+      enemy.attackCooldown = ENEMY_ATTACK.MELEE_CD;
+      const dist = player.position.distanceTo(enemy.aimPoint);
+      if (dist <= ENEMY_ATTACK.MELEE_SLAM_RADIUS + player.radius * 0.5) {
+        this.damagePlayer(ENEMY_ATTACK.MELEE_DAMAGE);
+      } else if (dist <= ENEMY_ATTACK.MELEE_SLAM_RADIUS + 2.2) {
+        this.state.dodges += 1;
+        this.events.push({ type: 'DODGE', x: player.position.x, z: player.position.z });
+      }
+      return;
+    }
+
+    // RANGED : tir de skillshot linéaire
+    enemy.attackCooldown = ENEMY_ATTACK.RANGED_CD;
+    const dx = enemy.aimPoint.x - enemy.position.x;
+    const dz = enemy.aimPoint.z - enemy.position.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = dx / len;
+    const nz = dz / len;
+
+    this.state.projectiles.push({
+      id: this.nextEntityId++,
+      owner: 'ENEMY',
+      kind: 'ENEMY_BOLT',
+      position: new Vec2(enemy.position.x + nx * 0.6, enemy.position.z + nz * 0.6),
+      direction: new Vec2(nx, nz),
+      speed: ENEMY_ATTACK.RANGED_SPEED,
+      radius: ENEMY_ATTACK.RANGED_RADIUS,
+      rangeRemaining: ENEMY_ATTACK.RANGED_RANGE,
+      damage: ENEMY_ATTACK.RANGED_DAMAGE,
+      targetEnemyId: null,
+      nearMissed: false,
+    });
+  }
+
+  private damagePlayer(amount: number): void {
+    const { player } = this.state;
+    player.hp = Math.max(0, player.hp - amount);
+    player.hitFlashTimer = 0.22;
+    this.events.push({ type: 'PLAYER_HIT', x: player.position.x, z: player.position.z, damage: amount });
+
+    if (player.hp <= 0) {
+      this.state.phase = 'GAME_OVER';
+    }
+  }
+
+  private firePlayerSkillshot(
     kind: 'Q' | 'W',
     target: Vec2,
     speed: number,
@@ -347,6 +522,7 @@ export class Simulation {
 
     this.state.projectiles.push({
       id: this.nextEntityId++,
+      owner: 'PLAYER',
       kind,
       position: new Vec2(player.position.x + dx * 0.5, player.position.z + dz * 0.5),
       direction: new Vec2(dx, dz),
@@ -355,6 +531,7 @@ export class Simulation {
       rangeRemaining: range,
       damage,
       targetEnemyId: null,
+      nearMissed: false,
     });
   }
 
@@ -372,6 +549,7 @@ export class Simulation {
 
     this.state.projectiles.push({
       id: this.nextEntityId++,
+      owner: 'PLAYER',
       kind,
       position: new Vec2(player.position.x, player.position.z),
       direction: new Vec2(dx / len, dz / len),
@@ -380,15 +558,45 @@ export class Simulation {
       rangeRemaining: 30,
       damage,
       targetEnemyId: target.id,
+      nearMissed: false,
     });
   }
 
   private updateProjectiles(dt: number): void {
-    const { projectiles, enemies } = this.state;
+    const { projectiles, enemies, player } = this.state;
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const proj = projectiles[i];
 
+      // 1. Projectiles ennemis -> collision avec Ezreal + détection d'esquive
+      if (proj.owner === 'ENEMY') {
+        const step = proj.speed * dt;
+        proj.position.x += proj.direction.x * step;
+        proj.position.z += proj.direction.z * step;
+        proj.rangeRemaining -= step;
+
+        const distToPlayer = proj.position.distanceTo(player.position);
+        if (distToPlayer <= proj.radius + player.radius * 0.85) {
+          this.damagePlayer(proj.damage);
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        if (distToPlayer <= proj.radius + player.radius + 1.55) {
+          proj.nearMissed = true;
+        }
+
+        if (proj.rangeRemaining <= 0) {
+          if (proj.nearMissed) {
+            this.state.dodges += 1;
+            this.events.push({ type: 'DODGE', x: player.position.x, z: player.position.z });
+          }
+          projectiles.splice(i, 1);
+        }
+        continue;
+      }
+
+      // 2. Projectiles joueur guidés (AA / E_BOLT)
       if (proj.targetEnemyId !== null) {
         const target = enemies.find((e) => e.id === proj.targetEnemyId);
         if (!target) {
@@ -401,7 +609,7 @@ export class Simulation {
         const step = proj.speed * dt;
 
         if (dist <= step + target.radius * 0.6) {
-          this.resolveProjectileHit(proj, target);
+          this.resolvePlayerProjectileHit(proj, target);
           projectiles.splice(i, 1);
           continue;
         }
@@ -410,6 +618,7 @@ export class Simulation {
         proj.position.x += proj.direction.x * step;
         proj.position.z += proj.direction.z * step;
       } else {
+        // 3. Skillshots joueur (Q / W)
         const step = proj.speed * dt;
         proj.position.x += proj.direction.x * step;
         proj.position.z += proj.direction.z * step;
@@ -417,15 +626,14 @@ export class Simulation {
 
         let hitEnemy: EnemyState | null = null;
         for (const enemy of enemies) {
-          const dist = proj.position.distanceTo(enemy.position);
-          if (dist <= proj.radius + enemy.radius) {
+          if (proj.position.distanceTo(enemy.position) <= proj.radius + enemy.radius) {
             hitEnemy = enemy;
             break;
           }
         }
 
         if (hitEnemy) {
-          this.resolveProjectileHit(proj, hitEnemy);
+          this.resolvePlayerProjectileHit(proj, hitEnemy);
           projectiles.splice(i, 1);
           continue;
         }
@@ -437,12 +645,11 @@ export class Simulation {
     }
   }
 
-  private resolveProjectileHit(proj: ProjectileState, enemy: EnemyState): void {
+  private resolvePlayerProjectileHit(proj: ProjectileState, enemy: EnemyState): void {
     const { player } = this.state;
 
     if (proj.kind === 'W') {
       enemy.wMarkTimer = SPELL_CONFIG.W.markDuration;
-      enemy.outOfCombatTimer = 0;
       this.grantPassiveStack();
       this.events.push({ type: 'W_MARK', x: enemy.position.x, z: enemy.position.z });
       return;
@@ -465,7 +672,6 @@ export class Simulation {
     }
 
     if (proj.kind === 'Q') {
-      // Réduit tous les temps de recharge actifs de 1.5s
       player.cooldowns.Q = Math.max(0, player.cooldowns.Q - SPELL_CONFIG.Q.cdrOnHit);
       player.cooldowns.W = Math.max(0, player.cooldowns.W - SPELL_CONFIG.Q.cdrOnHit);
       player.cooldowns.E = Math.max(0, player.cooldowns.E - SPELL_CONFIG.Q.cdrOnHit);
@@ -474,9 +680,8 @@ export class Simulation {
       this.grantPassiveStack();
     }
 
-    enemy.hp = Math.max(enemy.isDummy ? 1 : 0, enemy.hp - totalDamage);
+    enemy.hp -= totalDamage;
     enemy.hitFlashTimer = 0.14;
-    enemy.outOfCombatTimer = 0;
 
     this.events.push({
       type: 'HIT',
@@ -486,6 +691,14 @@ export class Simulation {
       kind: proj.kind,
       isWDetonation: detonated,
     });
+
+    if (enemy.hp <= 0) {
+      const idx = this.state.enemies.findIndex((e) => e.id === enemy.id);
+      if (idx !== -1) this.state.enemies.splice(idx, 1);
+      if (player.targetEnemyId === enemy.id) player.targetEnemyId = null;
+      this.state.kills += 1;
+      this.events.push({ type: 'ENEMY_DEATH', x: enemy.position.x, z: enemy.position.z });
+    }
   }
 
   private grantPassiveStack(): void {
@@ -494,26 +707,10 @@ export class Simulation {
     player.passiveTimer = player.passiveDuration;
   }
 
-  private updateEnemies(dt: number): void {
-    for (const enemy of this.state.enemies) {
-      if (enemy.wMarkTimer > 0) enemy.wMarkTimer = Math.max(0, enemy.wMarkTimer - dt);
-      if (enemy.hitFlashTimer > 0) enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
-
-      if (enemy.isDummy) {
-        enemy.outOfCombatTimer += dt;
-        if (enemy.outOfCombatTimer >= 3.0 && enemy.hp < enemy.maxHp) {
-          enemy.hp = Math.min(enemy.maxHp, enemy.hp + 350 * dt);
-        }
-      }
-    }
-  }
-
   private findEnemyAt(x: number, z: number, extraMargin: number): EnemyState | null {
     for (const enemy of this.state.enemies) {
       const dist = Math.hypot(enemy.position.x - x, enemy.position.z - z);
-      if (dist <= enemy.radius + extraMargin) {
-        return enemy;
-      }
+      if (dist <= enemy.radius + extraMargin) return enemy;
     }
     return null;
   }

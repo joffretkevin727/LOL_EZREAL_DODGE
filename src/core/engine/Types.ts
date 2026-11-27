@@ -2,7 +2,11 @@ import { Vec2 } from '../math/Vec2';
 
 export type AnimState = 'IDLE' | 'MOVE' | 'ATTACK' | 'CAST_Q' | 'CAST_W' | 'CAST_E';
 export type SpellKey = 'Q' | 'W' | 'E';
-export type ProjectileKind = 'AA' | 'Q' | 'W' | 'E_BOLT';
+export type ProjectileKind = 'AA' | 'Q' | 'W' | 'E_BOLT' | 'ENEMY_BOLT';
+export type ProjectileOwner = 'PLAYER' | 'ENEMY';
+export type EnemyKind = 'MELEE' | 'RANGED';
+export type EnemyAiState = 'CHASE' | 'WINDUP';
+export type GamePhase = 'PLAYING' | 'GAME_OVER';
 
 export interface ArenaConfig {
   readonly radius: number;
@@ -22,6 +26,9 @@ export interface PlayerState {
   readonly radius: number;
   readonly moveSpeed: number;
   readonly turnSpeed: number;
+  hp: number;
+  readonly maxHp: number;
+  hitFlashTimer: number;
   readonly attackRange: number;
   readonly baseAttackSpeed: number;
   attackCooldown: number;
@@ -38,18 +45,26 @@ export interface PlayerState {
 
 export interface EnemyState {
   readonly id: number;
+  readonly kind: EnemyKind;
   readonly position: Vec2;
+  facingAngle: number;
   readonly radius: number;
   hp: number;
   readonly maxHp: number;
+  readonly moveSpeed: number;
+  readonly attackRange: number;
+  attackCooldown: number;
+  aiState: EnemyAiState;
+  windupTimer: number;
+  readonly windupDuration: number;
+  readonly aimPoint: Vec2;
   wMarkTimer: number;
   hitFlashTimer: number;
-  outOfCombatTimer: number;
-  readonly isDummy: boolean;
 }
 
 export interface ProjectileState {
   readonly id: number;
+  readonly owner: ProjectileOwner;
   readonly kind: ProjectileKind;
   readonly position: Vec2;
   readonly direction: Vec2;
@@ -58,24 +73,46 @@ export interface ProjectileState {
   rangeRemaining: number;
   readonly damage: number;
   readonly targetEnemyId: number | null;
+  nearMissed: boolean;
+}
+
+export interface TelegraphState {
+  readonly id: number;
+  readonly shape: 'CIRCLE' | 'LINE';
+  readonly origin: Vec2;
+  readonly direction: Vec2;
+  readonly radius: number;
+  readonly width: number;
+  readonly length: number;
+  readonly progress: number;
 }
 
 export type SimEvent =
   | { type: 'BLINK'; from: { x: number; z: number }; to: { x: number; z: number } }
   | { type: 'HIT'; x: number; z: number; damage: number; kind: ProjectileKind; isWDetonation: boolean }
+  | { type: 'PLAYER_HIT'; x: number; z: number; damage: number }
+  | { type: 'ENEMY_DEATH'; x: number; z: number }
+  | { type: 'DODGE'; x: number; z: number }
+  | { type: 'WAVE_START'; wave: number }
   | { type: 'W_MARK'; x: number; z: number }
   | { type: 'W_DETONATE'; x: number; z: number; bonusDamage: number };
 
 export interface GameState {
   tick: number;
   elapsedTime: number;
+  phase: GamePhase;
+  wave: number;
+  kills: number;
+  dodges: number;
   readonly arena: ArenaConfig;
   readonly player: PlayerState;
   readonly enemies: EnemyState[];
   readonly projectiles: ProjectileState[];
+  readonly telegraphs: TelegraphState[];
 }
 
 export type GameCommand =
   | { type: 'RIGHT_CLICK'; target: { x: number; z: number } }
   | { type: 'STOP' }
-  | { type: 'CAST'; spell: SpellKey; target: { x: number; z: number } };
+  | { type: 'CAST'; spell: SpellKey; target: { x: number; z: number } }
+  | { type: 'RESTART' };

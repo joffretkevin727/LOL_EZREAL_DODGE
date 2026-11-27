@@ -32,6 +32,7 @@ export class EntityRenderer {
       }
 
       vis.group.position.set(enemy.position.x, 0, enemy.position.z);
+      vis.group.rotation.y = enemy.facingAngle;
 
       // Flash d'impact
       if (enemy.hitFlashTimer > 0) {
@@ -75,22 +76,26 @@ export class EntityRenderer {
     ring.position.y = 0.02;
     group.add(ring);
 
-    // Corps mannequin
-    const bodyGeo = new THREE.CylinderGeometry(0.45, 0.55, 1.7, 16);
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8e44ad, roughness: 0.55 });
+    const isMelee = enemy.kind === 'MELEE';
+    const bodyGeo = isMelee
+      ? new THREE.CylinderGeometry(0.52, 0.62, 1.5, 12)
+      : new THREE.CylinderGeometry(0.36, 0.48, 1.75, 14);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: isMelee ? 0xc0392b : 0x7d3c98,
+      roughness: 0.45,
+      metalness: 0.3,
+    });
     const body = new THREE.Mesh(bodyGeo, bodyMat);
-    body.position.y = 0.85;
+    body.position.y = isMelee ? 0.75 : 0.88;
     body.castShadow = true;
     group.add(body);
 
-    // Tête mannequin
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 14, 14),
-      new THREE.MeshStandardMaterial({ color: 0xc39bd3, roughness: 0.4 })
+    const visor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.16, 0.25),
+      new THREE.MeshBasicMaterial({ color: isMelee ? 0xff9f43 : 0xff4d4f })
     );
-    head.position.y = 1.9;
-    head.castShadow = true;
-    group.add(head);
+    visor.position.set(0, isMelee ? 1.25 : 1.48, 0.36);
+    group.add(visor);
 
     // Marque Z/W (anneau doré orbital)
     const wGeo = new THREE.TorusGeometry(enemy.radius + 0.25, 0.07, 10, 32);
@@ -148,6 +153,11 @@ export class EntityRenderer {
   }
 
   private createProjectileMesh(proj: ProjectileState): THREE.Mesh {
+    if (proj.kind === 'ENEMY_BOLT') {
+      const geo = new THREE.SphereGeometry(proj.radius, 12, 12);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+      return new THREE.Mesh(geo, mat);
+    }
     if (proj.kind === 'Q') {
       const geo = new THREE.ConeGeometry(0.24, 1.35, 10);
       geo.rotateX(Math.PI / 2);

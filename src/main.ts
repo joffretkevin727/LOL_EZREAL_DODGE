@@ -8,7 +8,17 @@ const hudDebug = document.getElementById('hud-debug')!;
 const hudSpells = document.getElementById('hud-spells')!;
 const damageLayer = document.getElementById('damage-layer')!;
 
+const hudWave = document.getElementById('hud-wave')!;
+const hudHpFill = document.getElementById('hud-hp-fill')!;
+const hudHpText = document.getElementById('hud-hp-text')!;
+const gameOverOverlay = document.getElementById('game-over-overlay')!;
+const gameOverStats = document.getElementById('game-over-stats')!;
+const btnRestart = document.getElementById('btn-restart')!;
+
 const simulation = new Simulation();
+btnRestart.addEventListener('click', () => {
+  simulation.enqueueCommand({ type: 'RESTART' });
+});
 const sceneManager = new SceneManager(appContainer, simulation.state);
 
 const input = new InputController(
@@ -36,23 +46,39 @@ const floatingTexts: FloatingText[] = [];
 
 function spawnFloatingDamage(events: SimEvent[]): void {
   for (const ev of events) {
-    if (ev.type !== 'HIT') continue;
-    const screen = sceneManager.projectToScreen(ev.x, 2.3, ev.z);
-    const el = document.createElement('div');
-    el.className = 'dmg-float';
-    el.textContent = ev.isWDetonation ? `${ev.damage}!` : `${ev.damage}`;
-    el.style.color = ev.isWDetonation ? '#ffd166' : ev.kind === 'Q' ? '#48dbfb' : '#ffffff';
-    el.style.fontSize = ev.isWDetonation ? '20px' : '15px';
-    damageLayer.appendChild(el);
-
-    floatingTexts.push({
-      el,
-      x: screen.x + (Math.random() - 0.5) * 24,
-      y: screen.y,
-      life: 0.65,
-      maxLife: 0.65,
-    });
+    if (ev.type === 'HIT') {
+      pushFloatingText(
+        ev.x,
+        2.3,
+        ev.z,
+        ev.isWDetonation ? `${ev.damage}!` : `${ev.damage}`,
+        ev.isWDetonation ? '#ffd166' : ev.kind === 'Q' ? '#48dbfb' : '#ffffff',
+        ev.isWDetonation ? 20 : 15
+      );
+    } else if (ev.type === 'PLAYER_HIT') {
+      pushFloatingText(ev.x, 2.2, ev.z, `-${ev.damage}`, '#ff4d4f', 18);
+    } else if (ev.type === 'DODGE') {
+      pushFloatingText(ev.x, 2.4, ev.z, 'ESQUIVE!', '#2ecc71', 16);
+    }
   }
+}
+
+function pushFloatingText(x: number, y: number, z: number, text: string, color: string, fontSize: number): void {
+  const screen = sceneManager.projectToScreen(x, y, z);
+  const el = document.createElement('div');
+  el.className = 'dmg-float';
+  el.textContent = text;
+  el.style.color = color;
+  el.style.fontSize = `${fontSize}px`;
+  damageLayer.appendChild(el);
+
+  floatingTexts.push({
+    el,
+    x: screen.x + (Math.random() - 0.5) * 24,
+    y: screen.y,
+    life: 0.65,
+    maxLife: 0.65,
+  });
 }
 
 function updateFloatingTexts(dt: number): void {
@@ -129,6 +155,25 @@ function updateHud(): void {
     ${slot('Z / W', 'Flux', player.cooldowns.W)}
     ${slot('E', 'Blink', player.cooldowns.E)}
   `;
+
+  const s = simulation.state;
+  hudWave.innerHTML = `
+    <div>Vague : <span class="accent">${s.wave}</span></div>
+    <div>Robots : <span class="accent">${s.enemies.length}</span></div>
+    <div>Kills : <span class="accent">${s.kills}</span></div>
+    <div>Esquives : <span class="accent">${s.dodges}</span></div>
+  `;
+
+  const hpPct = Math.max(0, (player.hp / player.maxHp) * 100);
+  hudHpFill.style.width = `${hpPct}%`;
+  hudHpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp} PV`;
+
+  if (s.phase === 'GAME_OVER') {
+    gameOverOverlay.classList.add('visible');
+    gameOverStats.innerHTML = `Vague atteinte : <span class="accent">${s.wave}</span> &nbsp;|&nbsp; Kills : <span class="accent">${s.kills}</span> &nbsp;|&nbsp; Esquives : <span class="accent">${s.dodges}</span>`;
+  } else {
+    gameOverOverlay.classList.remove('visible');
+  }
 }
 
 requestAnimationFrame(loop);

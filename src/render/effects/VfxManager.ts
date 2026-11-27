@@ -23,6 +23,12 @@ export class VfxManager {
       } else if (ev.type === 'HIT') {
         const color = ev.kind === 'Q' ? 0x48dbfb : ev.kind === 'E_BOLT' ? 0x0ac8b9 : 0xfff3b0;
         this.spawnRing(ev.x, ev.z, color, 0.25, 0.22, 3.0);
+      } else if (ev.type === 'PLAYER_HIT') {
+        this.spawnRing(ev.x, ev.z, 0xff3b30, 0.55, 0.35, 4.5);
+      } else if (ev.type === 'ENEMY_DEATH') {
+        this.spawnRing(ev.x, ev.z, 0xff9f43, 0.65, 0.45, 5.5);
+      } else if (ev.type === 'DODGE') {
+        this.spawnRing(ev.x, ev.z, 0x2ecc71, 0.5, 0.35, 3.5);
       }
     }
   }
