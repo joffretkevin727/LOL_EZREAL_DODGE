@@ -116,3 +116,11 @@ export type GameCommand =
   | { type: 'STOP' }
   | { type: 'CAST'; spell: SpellKey; target: { x: number; z: number } }
   | { type: 'RESTART' };
+
+export interface SimContext {
+  allocateId(): number;
+  emit(event: SimEvent): void;
+  clampToArena(x: number, z: number, entityRadius: number): Vec2;
+  grantPassiveStack(): void;
+  damagePlayer(amount: number): void;
+}
