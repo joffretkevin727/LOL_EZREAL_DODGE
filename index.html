@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LoL Dodge & Ezreal — Jalon 1</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+      }
+      html,
+      body,
+      #app {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #091428;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        color: #f0e6d2;
+      }
+      canvas {
+        display: block;
+      }
+      #hud-debug {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        padding: 10px 14px;
+        background: rgba(9, 20, 40, 0.78);
+        border: 1px solid rgba(200, 155, 60, 0.5);
+        border-radius: 6px;
+        font-size: 13px;
+        line-height: 1.5;
+        pointer-events: none;
+        min-width: 240px;
+      }
+      #hud-controls {
+        position: fixed;
+        bottom: 12px;
+        left: 12px;
+        padding: 8px 12px;
+        background: rgba(9, 20, 40, 0.78);
+        border: 1px solid rgba(200, 155, 60, 0.35);
+        border-radius: 6px;
+        font-size: 12px;
+        color: #cdbe91;
+        pointer-events: none;
+      }
+      .accent {
+        color: #0ac8b9;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="hud-debug"></div>
+    <div id="hud-controls">
+      <span class="accent">Clic droit (ou maintien)</span> : Déplacer &nbsp;|&nbsp;
+      <span class="accent">S</span> : Stop &nbsp;|&nbsp;
+      <span class="accent">Y</span> : Verrouiller/Libérer caméra &nbsp;|&nbsp;
+      <span class="accent">Espace</span> : Centrer &nbsp;|&nbsp;
+      <span class="accent">Molette</span> : Zoom
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
