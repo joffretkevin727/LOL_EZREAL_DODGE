@@ -21,17 +21,19 @@ export class GltfEzrealView implements AvatarView {
   private currentAction: THREE.AnimationAction | null = null;
   private currentKey: VisualAnimKey | null = null;
   private attackToggle = false;
+  private readonly hitboxMat: THREE.MeshBasicMaterial;
+  private readonly modelMaterials: THREE.MeshStandardMaterial[] = [];
 
   constructor(hitboxRadius: number, modelUrl = '/models/ezreal.glb') {
     const ringGeo = new THREE.RingGeometry(hitboxRadius - 0.06, hitboxRadius, 40);
     ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({
+    this.hitboxMat = new THREE.MeshBasicMaterial({
       color: 0x0ac8b9,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.85,
     });
-    const hitboxRing = new THREE.Mesh(ringGeo, ringMat);
+    const hitboxRing = new THREE.Mesh(ringGeo, this.hitboxMat);
     hitboxRing.position.y = 0.02;
     this.root.add(hitboxRing);
 
@@ -54,6 +56,12 @@ export class GltfEzrealView implements AvatarView {
             obj.castShadow = true;
             obj.receiveShadow = false;
             obj.frustumCulled = false;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (m instanceof THREE.MeshStandardMaterial) {
+                this.modelMaterials.push(m);
+              }
+            }
           }
         });
 
@@ -115,7 +123,20 @@ export class GltfEzrealView implements AvatarView {
     if (desiredKey !== this.currentKey) {
       this.playState(desiredKey, state.passiveStacks);
     }
+    // Flash rouge subtil sur Ezreal quand il subit des dégâts
+    for (const mat of this.modelMaterials) {
+      if (state.hitFlashTimer > 0) {
+        mat.emissive.setHex(0xff3b30);
+        mat.emissiveIntensity = 0.55;
+      } else {
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+      }
+    }
 
+    // Couleur du cercle au sol selon les cumuls du Passif (cyan -> doré à 5/5)
+    this.hitboxMat.color.setHex(state.passiveStacks >= state.passiveMaxStacks ? 0xffd166 : 0x0ac8b9);
+    this.hitboxMat.opacity = 0.55 + state.passiveStacks * 0.08;
     this.mixer?.update(dt);
   }
 

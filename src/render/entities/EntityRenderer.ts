@@ -140,6 +140,11 @@ export class EntityRenderer {
 
       mesh.position.set(proj.position.x, 0.95, proj.position.z);
       mesh.rotation.y = Math.atan2(proj.direction.x, proj.direction.z);
+      if (proj.kind === 'W') {
+        mesh.rotation.z += 0.18;
+      } else if (proj.kind === 'E_BOLT') {
+        mesh.rotation.x += 0.25;
+      }
     }
 
     for (const [id, mesh] of this.projMap) {
