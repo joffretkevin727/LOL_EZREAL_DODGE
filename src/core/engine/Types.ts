@@ -6,7 +6,9 @@ export type ProjectileKind = 'AA' | 'Q' | 'W' | 'E_BOLT' | 'R' | 'ENEMY_BOLT';
 export type ProjectileOwner = 'PLAYER' | 'ENEMY';
 export type EnemyKind = 'MELEE' | 'RANGED';
 export type EnemyAiState = 'CHASE' | 'WINDUP';
-export type GamePhase = 'PLAYING' | 'GAME_OVER';
+export type GamePhase = 'MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER';
+export type GameMode = 'SURVIVAL' | 'PURE_DODGE' | 'SANDBOX';
+export type Difficulty = 'EASY' | 'NORMAL' | 'HARD' | 'CHALLENGER';
 
 export interface ArenaConfig {
   readonly radius: number;
@@ -104,6 +106,8 @@ export interface GameState {
   tick: number;
   elapsedTime: number;
   phase: GamePhase;
+  mode: GameMode;
+  difficulty: Difficulty;
   wave: number;
   kills: number;
   dodges: number;

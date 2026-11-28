@@ -51,6 +51,14 @@ export class HudController {
     isCameraLocked: boolean,
     effectiveAttackSpeed: number
   ): void {
+    const inMenu = state.phase === 'MENU';
+    const display = inMenu ? 'none' : '';
+    this.hudDebug.style.display = display;
+    this.hudSpells.style.display = display;
+    this.hudWave.style.display = display;
+    document.getElementById('hud-hp-wrap')!.style.display = display;
+    document.getElementById('hud-controls')!.style.display = display;
+    if (inMenu) return;
     this.updateFloatingTexts(dt);
 
     const { player } = state;

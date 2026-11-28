@@ -3,6 +3,7 @@ import { GameCommand, SpellKey } from '../core/engine/Types';
 import { IndicatorMode } from '../render/effects/IndicatorRenderer';
 
 export interface InputCallbacks {
+  onTogglePause: () => void;
   onCommand: (cmd: GameCommand) => void;
   onMoveClickVisual: (x: number, z: number) => void;
   onToggleCameraLock: () => void;
@@ -35,6 +36,7 @@ export class InputController {
   private activeIndicator: IndicatorMode = null;
 
   public readonly pointerScreen = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  public quickCastMode: 'INDICATOR' | 'INSTANT' = 'INDICATOR';
 
   constructor(
     private readonly domElement: HTMLElement,
@@ -145,10 +147,22 @@ export class InputController {
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
 
+      if (e.code === 'Escape') {
+        this.clearIndicator();
+        this.callbacks.onTogglePause();
+        return;
+      }
+      
       const spell = SPELL_KEY_MAP[e.code];
       if (spell) {
-        this.activeIndicator = spell;
         const world = this.raycastGround(this.pointerScreen.x, this.pointerScreen.y);
+        if (this.quickCastMode === 'INSTANT') {
+          if (world) {
+            this.callbacks.onCommand({ type: 'CAST', spell, target: { x: world.x, z: world.z } });
+          }
+          return;
+        }
+        this.activeIndicator = spell;
         this.callbacks.onIndicatorChange(spell, world ? { x: world.x, z: world.z } : null);
         return;
       }

@@ -4,6 +4,15 @@ import { Vec2, lerpAngle } from '../math/Vec2';
 
 export class EnemySystem {
   public update(dt: number, state: GameState, ctx: SimContext): void {
+    if (state.mode === 'SANDBOX') {
+      state.telegraphs.length = 0;
+      for (const enemy of state.enemies) {
+        if (enemy.wMarkTimer > 0) enemy.wMarkTimer = Math.max(0, enemy.wMarkTimer - dt);
+        if (enemy.hitFlashTimer > 0) enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
+        if (enemy.hp < enemy.maxHp) enemy.hp = Math.min(enemy.maxHp, enemy.hp + 180 * dt);
+      }
+      return;
+    }
     const { enemies, player, telegraphs } = state;
     telegraphs.length = 0;
 

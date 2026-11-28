@@ -19,6 +19,7 @@
       <h1>DÉFAITE</h1>
       <div id="game-over-stats"></div>
       <button id="btn-restart">Rejouer (Entrée)</button>
+      <button id="btn-gameover-menu" class="btn-secondary" style="flex:0;padding:10px 22px;">Menu Principal</button>
     </div>
     <div id="hud-controls">
       <span class="accent">Clic droit</span> : Bouger / Attaquer &nbsp;|&nbsp;
@@ -26,6 +27,93 @@
       <span class="accent">A·Z·E·R</span> : Sorts &nbsp;|&nbsp;
       <span class="accent">D/F</span> : Flash &nbsp;|&nbsp;
       <span class="accent">S</span> : Stop
+    </div>
+    <!-- Menu Principal -->
+    <div id="main-menu" class="menu-overlay visible">
+      <div class="menu-panel">
+        <h1 class="menu-title">LoL Dodge & Ezreal</h1>
+        <p class="menu-subtitle">Simulateur d'entraînement 3D — Skillshots, Kiting & Esquives</p>
+
+        <div>
+          <div class="menu-section-label">Mode de jeu</div>
+          <div class="option-grid">
+            <button class="option-card selected" data-mode="SURVIVAL">
+              <strong>Survie</strong>
+              <span>Vagues mêlée + tireurs</span>
+            </button>
+            <button class="option-card" data-mode="PURE_DODGE">
+              <strong>Pure Dodge</strong>
+              <span>100% skillshots à esquiver</span>
+            </button>
+            <button class="option-card" data-mode="SANDBOX">
+              <strong>Entraînement</strong>
+              <span>Mannequins & combos</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="menu-section-label">Difficulté</div>
+          <div class="option-grid cols-4">
+            <button class="option-card" data-diff="EASY"><strong>Facile</strong><span>Lent</span></button>
+            <button class="option-card selected" data-diff="NORMAL"><strong>Normal</strong><span>Standard</span></button>
+            <button class="option-card" data-diff="HARD"><strong>Difficile</strong><span>Rapide</span></button>
+            <button class="option-card" data-diff="CHALLENGER"><strong>Challenger</strong><span>Intense</span></button>
+          </div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="btn-play" class="btn-primary">Jouer</button>
+          <button id="btn-open-settings" class="btn-secondary">Paramètres</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menu Pause -->
+    <div id="pause-menu" class="menu-overlay">
+      <div class="menu-panel" style="max-width: 360px;">
+        <h2 class="menu-title">Pause</h2>
+        <div class="menu-actions vertical">
+          <button id="btn-resume" class="btn-primary">Reprendre (Échap)</button>
+          <button id="btn-pause-restart" class="btn-secondary">Recommencer</button>
+          <button id="btn-pause-settings" class="btn-secondary">Paramètres</button>
+          <button id="btn-to-menu" class="btn-secondary">Menu Principal</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fenêtre Paramètres -->
+    <div id="settings-modal" class="menu-overlay">
+      <div class="menu-panel" style="max-width: 440px;">
+        <h2 class="menu-title">Paramètres</h2>
+
+        <div class="setting-row">
+          <label for="set-quickcast">Lancement des sorts</label>
+          <select id="set-quickcast">
+            <option value="INDICATOR">Quick Cast + Indicateur</option>
+            <option value="INSTANT">Quick Cast Instantané</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <label for="set-camlock">Caméra verrouillée au départ</label>
+          <input id="set-camlock" type="checkbox" />
+        </div>
+
+        <div class="setting-row">
+          <label for="set-edgespeed">Vitesse caméra bords (<span id="set-edgespeed-val">24</span>)</label>
+          <input id="set-edgespeed" type="range" min="10" max="45" step="1" />
+        </div>
+
+        <div class="setting-row">
+          <label for="set-shadows">Ombres dynamiques</label>
+          <input id="set-shadows" type="checkbox" />
+        </div>
+
+        <div class="menu-actions">
+          <button id="btn-close-settings" class="btn-primary">Fermer</button>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

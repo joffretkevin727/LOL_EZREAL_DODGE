@@ -13,7 +13,7 @@ export class LolCameraController {
 
   private readonly pitchRad = THREE.MathUtils.degToRad(56);
   private readonly edgeScrollMargin = 24;
-  private readonly edgeScrollSpeed = 24;
+  public edgeScrollSpeed = 24;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(42, aspect, 0.5, 150);

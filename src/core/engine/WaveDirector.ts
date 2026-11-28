@@ -1,10 +1,18 @@
 import { Vec2 } from '../math/Vec2';
 import { EnemyKind, EnemyState, GameState } from './Types';
 
+const DIFF_MULT = {
+  EASY: { hp: 0.75, speed: 0.85, windup: 1.25, spawnRate: 1.2 },
+  NORMAL: { hp: 1.0, speed: 1.0, windup: 1.0, spawnRate: 1.0 },
+  HARD: { hp: 1.25, speed: 1.12, windup: 0.82, spawnRate: 0.85 },
+  CHALLENGER: { hp: 1.45, speed: 1.22, windup: 0.68, spawnRate: 0.72 },
+} as const;
+
 export class WaveDirector {
   private spawnQueue: EnemyKind[] = [];
   private spawnTimer = 0;
   private intermissionTimer = 1.0;
+
 
   public reset(): void {
     this.spawnQueue = [];
@@ -18,13 +26,14 @@ export class WaveDirector {
     allocateId: () => number,
     onWaveStart: (wave: number) => void
   ): void {
+    if (state.mode === 'SANDBOX') return;
     // 1. Si la vague en cours est terminée, on attend brièvement avant la suivante
     if (this.spawnQueue.length === 0 && state.enemies.length === 0) {
       this.intermissionTimer -= dt;
       if (this.intermissionTimer <= 0) {
         state.wave += 1;
-        this.buildWaveQueue(state.wave);
-        this.spawnTimer = 0.2;
+        this.buildWaveQueue(state.wave, state.mode);
+        this.spawnTimer = Math.max(0.35, (1.35 - state.wave * 0.08) * DIFF_MULT[state.difficulty].spawnRate);
         this.intermissionTimer = 2.0;
         onWaveStart(state.wave);
       }
@@ -42,9 +51,9 @@ export class WaveDirector {
     }
   }
 
-  private buildWaveQueue(wave: number): void {
-    const meleeCount = 1 + Math.floor(wave * 0.8);
-    const rangedCount = 1 + wave;
+  private buildWaveQueue(wave: number, mode: GameState['mode']): void {
+    const meleeCount = mode === 'PURE_DODGE' ? 0 : 1 + Math.floor(wave * 0.8);
+    const rangedCount = mode === 'PURE_DODGE' ? 2 + wave : 1 + wave;
     const list: EnemyKind[] = [];
 
     for (let i = 0; i < meleeCount; i++) list.push('MELEE');
@@ -74,10 +83,10 @@ export class WaveDirector {
     }
 
     const pos = new Vec2(Math.cos(angle) * spawnR, Math.sin(angle) * spawnR);
-    const speedScale = 1 + Math.min(0.35, (state.wave - 1) * 0.04);
+    const speedScale = (1 + Math.min(0.35, (state.wave - 1) * 0.04)) * DIFF_MULT[state.difficulty].speed;
 
     if (kind === 'MELEE') {
-      const maxHp = 230 + (state.wave - 1) * 30;
+      const maxHp: number =Math.round((230 + (state.wave - 1) * 30) * DIFF_MULT[state.difficulty].hp);
       return {
         id,
         kind: 'MELEE',
@@ -91,7 +100,7 @@ export class WaveDirector {
         attackCooldown: 0.8,
         aiState: 'CHASE',
         windupTimer: 0,
-        windupDuration: 0.55,
+        windupDuration: 0.55 * DIFF_MULT[state.difficulty].windup,
         aimPoint: new Vec2(0, 0),
         wMarkTimer: 0,
         hitFlashTimer: 0,
@@ -99,7 +108,7 @@ export class WaveDirector {
     }
 
     // RANGED (tireur de skillshots)
-    const maxHp = 175 + (state.wave - 1) * 20;
+    const maxHp: number = Math.round((175 + (state.wave - 1) * 20) * DIFF_MULT[state.difficulty].hp);
     return {
       id,
       kind: 'RANGED',
@@ -113,7 +122,7 @@ export class WaveDirector {
       attackCooldown: 1.1,
       aiState: 'CHASE',
       windupTimer: 0,
-      windupDuration: 0.72,
+      windupDuration: 0.72 * DIFF_MULT[state.difficulty].windup,
       aimPoint: new Vec2(0, 0),
       wMarkTimer: 0,
       hitFlashTimer: 0,

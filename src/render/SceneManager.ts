@@ -62,6 +62,11 @@ export class SceneManager {
     });
   }
 
+  public applySettings(shadowsEnabled: boolean, edgeScrollSpeed: number): void {
+    this.renderer.shadowMap.enabled = shadowsEnabled;
+    this.cameraController.edgeScrollSpeed = edgeScrollSpeed;
+  }
+
   public triggerMoveClick(x: number, z: number): void {
     this.clickIndicator.trigger(x, z);
   }

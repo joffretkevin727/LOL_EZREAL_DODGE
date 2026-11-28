@@ -5,6 +5,7 @@ import { ProjectileSystem } from '../systems/ProjectileSystem';
 import { SPELL_CONFIG } from './Config';
 import { GameCommand, GameState, SimContext, SimEvent } from './Types';
 import { WaveDirector } from './WaveDirector';
+import { Difficulty, GameMode } from './Types';
 
 export class Simulation implements SimContext {
   public readonly state: GameState;
@@ -19,6 +20,21 @@ export class Simulation implements SimContext {
 
   constructor() {
     this.state = this.createInitialState();
+  }
+
+  public startGame(mode: GameMode, difficulty: Difficulty): void {
+    this.state.mode = mode;
+    this.state.difficulty = difficulty;
+    this.reset();
+  }
+
+  public setPhase(phase: GameState['phase']): void {
+    this.state.phase = phase;
+  }
+
+  public togglePause(): void {
+    if (this.state.phase === 'PLAYING') this.state.phase = 'PAUSED';
+    else if (this.state.phase === 'PAUSED') this.state.phase = 'PLAYING';
   }
 
   public allocateId(): number {
@@ -88,9 +104,40 @@ export class Simulation implements SimContext {
     this.commandQueue.length = 0;
     this.events.length = 0;
     this.waveDirector.reset();
+    if (this.state.mode === 'SANDBOX') {
+      const dummyPos = [
+        { x: 0, z: -4 },
+        { x: -5, z: -2.5 },
+        { x: 5, z: -2.5 },
+      ];
+      for (const p of dummyPos) {
+        this.state.enemies.push({
+          id: this.allocateId(),
+          kind: 'RANGED',
+          position: new Vec2(p.x, p.z),
+          facingAngle: 0,
+          radius: 0.72,
+          hp: 2000,
+          maxHp: 2000,
+          moveSpeed: 0,
+          attackRange: 0,
+          attackCooldown: 999,
+          aiState: 'CHASE',
+          windupTimer: 0,
+          windupDuration: 1,
+          aimPoint: new Vec2(0, 0),
+          wMarkTimer: 0,
+          hitFlashTimer: 0,
+        });
+      }
+    }
   }
 
   public step(dt: number): void {
+    if (this.state.phase === 'MENU' || this.state.phase === 'PAUSED') {
+      this.commandQueue.length = 0;
+      return;
+    }
     if (this.state.phase === 'GAME_OVER') {
       for (const cmd of this.commandQueue) {
         if (cmd.type === 'RESTART') {
@@ -134,7 +181,9 @@ export class Simulation implements SimContext {
     return {
       tick: 0,
       elapsedTime: 0,
-      phase: 'PLAYING',
+      phase: 'MENU',
+      mode: 'SURVIVAL',
+      difficulty: 'NORMAL',
       wave: 0,
       kills: 0,
       dodges: 0,
