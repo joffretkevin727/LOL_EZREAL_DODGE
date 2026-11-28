@@ -62,11 +62,21 @@ export class ProjectileSystem {
         proj.rangeRemaining -= step;
 
         let hitEnemy: EnemyState | null = null;
+        let consumed = false;
         for (const enemy of enemies) {
+          if (proj.hitEnemyIds.includes(enemy.id)) continue;
           if (proj.position.distanceTo(enemy.position) <= proj.radius + enemy.radius) {
-            hitEnemy = enemy;
-            break;
+            proj.hitEnemyIds.push(enemy.id);
+            this.resolvePlayerHit(proj, enemy, state, ctx);
+            if (proj.kind !== 'R') {
+              consumed = true;
+              break;
+            }
           }
+        }
+
+        if (consumed || proj.rangeRemaining <= 0) {
+          projectiles.splice(i, 1);
         }
 
         if (hitEnemy) {
@@ -97,7 +107,11 @@ export class ProjectileSystem {
       return;
     }
 
-    let totalDamage = proj.damage;
+    const baseDamage =
+      proj.kind === 'R'
+        ? Math.round(proj.damage * Math.max(0.5, 1 - (proj.hitEnemyIds.length - 1) * 0.1))
+        : proj.damage;
+    let totalDamage = baseDamage;
     let detonated = false;
 
     if (enemy.wMarkTimer > 0) {
@@ -117,8 +131,9 @@ export class ProjectileSystem {
       player.cooldowns.Q = Math.max(0, player.cooldowns.Q - SPELL_CONFIG.Q.cdrOnHit);
       player.cooldowns.W = Math.max(0, player.cooldowns.W - SPELL_CONFIG.Q.cdrOnHit);
       player.cooldowns.E = Math.max(0, player.cooldowns.E - SPELL_CONFIG.Q.cdrOnHit);
+      player.cooldowns.R = Math.max(0, player.cooldowns.R - SPELL_CONFIG.Q.cdrOnHit);
       ctx.grantPassiveStack();
-    } else if (proj.kind === 'E_BOLT') {
+    } else if (proj.kind === 'E_BOLT' || proj.kind === 'R') {
       ctx.grantPassiveStack();
     }
 

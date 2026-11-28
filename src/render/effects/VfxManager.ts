@@ -18,6 +18,9 @@ export class VfxManager {
       if (ev.type === 'BLINK') {
         this.spawnRing(ev.from.x, ev.from.z, 0x0ac8b9, 0.4, 0.35, 3.2);
         this.spawnRing(ev.to.x, ev.to.z, 0x48dbfb, 0.5, 0.35, 3.8);
+      } else if (ev.type === 'FLASH') {
+        this.spawnRing(ev.from.x, ev.from.z, 0xffd166, 0.5, 0.35, 4.2);
+        this.spawnRing(ev.to.x, ev.to.z, 0xfff3b0, 0.6, 0.35, 5.0);
       } else if (ev.type === 'W_DETONATE') {
         this.spawnRing(ev.x, ev.z, 0xffd166, 0.6, 0.4, 6.5);
       } else if (ev.type === 'HIT') {

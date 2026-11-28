@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GameCommand, SpellKey } from '../core/engine/Types';
+import { IndicatorMode } from '../render/effects/IndicatorRenderer';
 
 export interface InputCallbacks {
   onCommand: (cmd: GameCommand) => void;
@@ -8,7 +9,17 @@ export interface InputCallbacks {
   onCenterCameraHold: (active: boolean) => void;
   onCameraDrag: (dx: number, dy: number) => void;
   onZoomDelta: (deltaY: number) => void;
+  onIndicatorChange: (mode: IndicatorMode, aimWorld: { x: number; z: number } | null) => void;
 }
+
+const SPELL_KEY_MAP: Record<string, SpellKey> = {
+  KeyQ: 'Q',
+  KeyW: 'W',
+  KeyE: 'E',
+  KeyR: 'R',
+  KeyD: 'FLASH',
+  KeyF: 'FLASH',
+};
 
 export class InputController {
   private readonly raycaster = new THREE.Raycaster();
@@ -21,6 +32,7 @@ export class InputController {
   private lastDragX = 0;
   private lastDragY = 0;
   private holdMoveCooldown = 0;
+  private activeIndicator: IndicatorMode = null;
 
   public readonly pointerScreen = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 
@@ -33,6 +45,14 @@ export class InputController {
   }
 
   public update(dt: number): void {
+    if (this.activeIndicator) {
+      const world = this.raycastGround(this.pointerScreen.x, this.pointerScreen.y);
+      this.callbacks.onIndicatorChange(
+        this.activeIndicator,
+        world ? { x: world.x, z: world.z } : null
+      );
+    }
+
     if (!this.isRightMouseDown) return;
 
     this.holdMoveCooldown -= dt;
@@ -42,6 +62,13 @@ export class InputController {
         this.callbacks.onCommand({ type: 'RIGHT_CLICK', target: { x: world.x, z: world.z } });
       }
       this.holdMoveCooldown = 0.05;
+    }
+  }
+
+  private clearIndicator(): void {
+    if (this.activeIndicator !== null) {
+      this.activeIndicator = null;
+      this.callbacks.onIndicatorChange(null, null);
     }
   }
 
@@ -63,12 +90,26 @@ export class InputController {
         return;
       }
 
+      // Clic gauche : valide Attack-Move si le mode X est actif
+      if (e.button === 0 && this.activeIndicator === 'ATTACK_MOVE') {
+        const world = this.raycastGround(e.clientX, e.clientY);
+        if (world) {
+          this.callbacks.onCommand({ type: 'ATTACK_MOVE', target: { x: world.x, z: world.z } });
+          this.callbacks.onMoveClickVisual(world.x, world.z);
+        }
+        this.clearIndicator();
+        return;
+      }
+
       if (e.button === 2) {
+        // Clic droit annule un indicateur en cours
+        this.clearIndicator();
         this.isRightMouseDown = true;
         this.holdMoveCooldown = 0.08;
         const world = this.raycastGround(e.clientX, e.clientY);
         if (world) {
-          this.callbacks.onCommand({ type: 'RIGHT_CLICK', target: { x: world.x, z: world.z } });
+          const cmdType = e.shiftKey ? 'ATTACK_MOVE' : 'RIGHT_CLICK';
+          this.callbacks.onCommand({ type: cmdType, target: { x: world.x, z: world.z } });
           this.callbacks.onMoveClickVisual(world.x, world.z);
         }
       }
@@ -104,34 +145,41 @@ export class InputController {
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
 
-      const spellMap: Record<string, SpellKey> = {
-        KeyQ: 'Q',
-        KeyW: 'W',
-        KeyE: 'E',
-      };
-
-      const spell = spellMap[e.code];
+      const spell = SPELL_KEY_MAP[e.code];
       if (spell) {
+        this.activeIndicator = spell;
         const world = this.raycastGround(this.pointerScreen.x, this.pointerScreen.y);
-        if (world) {
-          this.callbacks.onCommand({ type: 'CAST', spell, target: { x: world.x, z: world.z } });
-        }
+        this.callbacks.onIndicatorChange(spell, world ? { x: world.x, z: world.z } : null);
         return;
       }
 
-      if (e.code === 'KeyS') {
+      if (e.code === 'KeyX') {
+        this.activeIndicator = this.activeIndicator === 'ATTACK_MOVE' ? null : 'ATTACK_MOVE';
+        this.callbacks.onIndicatorChange(this.activeIndicator, null);
+      } else if (e.code === 'KeyS') {
+        this.clearIndicator();
         this.callbacks.onCommand({ type: 'STOP' });
+      } else if (e.code === 'Enter') {
+        this.callbacks.onCommand({ type: 'RESTART' });
       } else if (e.code === 'KeyY') {
         this.callbacks.onToggleCameraLock();
       } else if (e.code === 'Space') {
         e.preventDefault();
         this.callbacks.onCenterCameraHold(true);
-      } else if (e.code === 'KeyR') {
-        this.callbacks.onCommand({ type: 'RESTART' });
       }
     });
 
     window.addEventListener('keyup', (e) => {
+      const spell = SPELL_KEY_MAP[e.code];
+      if (spell && this.activeIndicator === spell) {
+        const world = this.raycastGround(this.pointerScreen.x, this.pointerScreen.y);
+        if (world) {
+          this.callbacks.onCommand({ type: 'CAST', spell, target: { x: world.x, z: world.z } });
+        }
+        this.clearIndicator();
+        return;
+      }
+
       if (e.code === 'Space') {
         this.callbacks.onCenterCameraHold(false);
       }

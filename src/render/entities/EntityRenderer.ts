@@ -180,6 +180,12 @@ export class EntityRenderer {
       const mat = new THREE.MeshBasicMaterial({ color: 0x0ac8b9 });
       return new THREE.Mesh(geo, mat);
     }
+    if (proj.kind === 'R') {
+      const geo = new THREE.TorusGeometry(1.45, 0.22, 10, 28, Math.PI);
+      geo.rotateX(Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+      return new THREE.Mesh(geo, mat);
+    }
     // AA
     const geo = new THREE.CapsuleGeometry(0.1, 0.45, 4, 8);
     geo.rotateX(Math.PI / 2);

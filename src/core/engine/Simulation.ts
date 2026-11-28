@@ -79,6 +79,9 @@ export class Simulation implements SimContext {
     this.state.player.cooldowns.Q = 0;
     this.state.player.cooldowns.W = 0;
     this.state.player.cooldowns.E = 0;
+    this.state.player.cooldowns.R = 0;
+    this.state.player.cooldowns.FLASH = 0;
+    this.state.player.attackMoveTarget = null;
     this.state.enemies.length = 0;
     this.state.projectiles.length = 0;
     this.state.telegraphs.length = 0;
@@ -139,6 +142,7 @@ export class Simulation implements SimContext {
       player: {
         position: new Vec2(0, 0),
         targetPosition: null,
+        attackMoveTarget: null,
         targetEnemyId: null,
         facingAngle: 0,
         radius: 0.65,
@@ -154,8 +158,14 @@ export class Simulation implements SimContext {
         passiveTimer: 0,
         passiveMaxStacks: 5,
         passiveDuration: 6.0,
-        cooldowns: { Q: 0, W: 0, E: 0 },
-        maxCooldowns: { Q: SPELL_CONFIG.Q.cd, W: SPELL_CONFIG.W.cd, E: SPELL_CONFIG.E.cd },
+        cooldowns: { Q: 0, W: 0, E: 0, R: 0, FLASH: 0 },
+        maxCooldowns: {
+          Q: SPELL_CONFIG.Q.cd,
+          W: SPELL_CONFIG.W.cd,
+          E: SPELL_CONFIG.E.cd,
+          R: SPELL_CONFIG.R.cd,
+          FLASH: SPELL_CONFIG.FLASH.cd,
+        },
         pendingCast: null,
         animState: 'IDLE',
         animTimer: 0,

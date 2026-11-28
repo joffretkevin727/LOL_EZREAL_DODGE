@@ -113,6 +113,7 @@ export class EnemySystem {
       damage: ENEMY_ATTACK.RANGED_DAMAGE,
       targetEnemyId: null,
       nearMissed: false,
+      hitEnemyIds: [],
     });
   }
 

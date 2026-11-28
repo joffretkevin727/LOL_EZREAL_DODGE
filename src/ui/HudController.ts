@@ -80,6 +80,8 @@ export class HudController {
       ${slot('A / Q', 'Tir', player.cooldowns.Q)}
       ${slot('Z / W', 'Flux', player.cooldowns.W)}
       ${slot('E', 'Blink', player.cooldowns.E)}
+      ${slot('R', 'Ultime', player.cooldowns.R)}
+      ${slot('D / F', 'Flash', player.cooldowns.FLASH)}
     `;
 
     this.hudWave.innerHTML = `

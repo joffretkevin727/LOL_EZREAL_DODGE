@@ -7,6 +7,7 @@ import { VfxManager } from './effects/VfxManager';
 import { EntityRenderer } from './entities/EntityRenderer';
 import { LolCameraController } from './LolCameraController';
 import { TelegraphRenderer } from './effects/TelegraphRenderer';
+import { IndicatorMode, IndicatorRenderer } from './effects/IndicatorRenderer';
 
 export class SceneManager {
   public readonly renderer: THREE.WebGLRenderer;
@@ -18,6 +19,10 @@ export class SceneManager {
   private readonly entityRenderer: EntityRenderer;
   private readonly vfxManager: VfxManager;
   private readonly telegraphRenderer: TelegraphRenderer;
+
+  private readonly indicatorRenderer: IndicatorRenderer;
+  private indicatorMode: IndicatorMode = null;
+  private indicatorAim: { x: number; z: number } | null = null;
 
   constructor(container: HTMLElement, initialState: GameState) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -49,6 +54,8 @@ export class SceneManager {
     this.vfxManager = new VfxManager(this.scene);
     this.telegraphRenderer = new TelegraphRenderer(this.scene);
 
+    this.indicatorRenderer = new IndicatorRenderer(this.scene);
+
     window.addEventListener('resize', () => {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.cameraController.resize(window.innerWidth / window.innerHeight);
@@ -76,6 +83,12 @@ export class SceneManager {
     this.playerAvatar.sync(state.player, dt);
     this.entityRenderer.sync(state.enemies, state.projectiles, dt);
     this.telegraphRenderer.sync(state.telegraphs);
+    this.indicatorRenderer.sync(
+      this.indicatorMode,
+      state.player.position,
+      this.indicatorAim,
+      state.player.attackRange
+    );
     this.vfxManager.consume(events);
     this.vfxManager.update(dt);
     this.clickIndicator.update(dt);
@@ -124,5 +137,10 @@ export class SceneManager {
     const grid = new THREE.GridHelper(radius * 2, radius, 0x264166, 0x1b304d);
     grid.position.y = 0.01;
     this.scene.add(grid);
+  }
+
+  public setIndicator(mode: IndicatorMode, aimWorld: { x: number; z: number } | null): void {
+    this.indicatorMode = mode;
+    this.indicatorAim = aimWorld;
   }
 }

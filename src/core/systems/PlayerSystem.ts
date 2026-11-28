@@ -15,6 +15,8 @@ export class PlayerSystem {
     player.cooldowns.Q = Math.max(0, player.cooldowns.Q - dt);
     player.cooldowns.W = Math.max(0, player.cooldowns.W - dt);
     player.cooldowns.E = Math.max(0, player.cooldowns.E - dt);
+    player.cooldowns.R = Math.max(0, player.cooldowns.R - dt);
+    player.cooldowns.FLASH = Math.max(0, player.cooldowns.FLASH - dt);
     player.hitFlashTimer = Math.max(0, player.hitFlashTimer - dt);
 
     if (player.passiveTimer > 0) {
@@ -33,8 +35,10 @@ export class PlayerSystem {
     if (cmd.type === 'STOP') {
       player.targetPosition = null;
       player.targetEnemyId = null;
+      player.attackMoveTarget = null;
       if (!player.pendingCast) player.animState = 'IDLE';
     } else if (cmd.type === 'RIGHT_CLICK') {
+      player.attackMoveTarget = null;
       const clickedEnemy = this.findEnemyAt(state, cmd.target.x, cmd.target.z, 0.5);
       if (clickedEnemy) {
         player.targetEnemyId = clickedEnemy.id;
@@ -43,8 +47,12 @@ export class PlayerSystem {
         player.targetEnemyId = null;
         player.targetPosition = ctx.clampToArena(cmd.target.x, cmd.target.z, player.radius);
       }
+    } else if (cmd.type === 'ATTACK_MOVE') {
+      player.targetEnemyId = null;
+      player.targetPosition = null;
+      player.attackMoveTarget = ctx.clampToArena(cmd.target.x, cmd.target.z, player.radius);
     } else if (cmd.type === 'CAST') {
-      this.tryStartCast(cmd.spell, cmd.target, state);
+      this.tryStartCast(cmd.spell, cmd.target, state, ctx);
     }
   }
 
@@ -65,6 +73,8 @@ export class PlayerSystem {
       this.fireSkillshot(state, ctx, 'W', target, SPELL_CONFIG.W.speed, SPELL_CONFIG.W.range, SPELL_CONFIG.W.radius, 0);
     } else if (spell === 'E') {
       this.executeArcaneShift(target, state, ctx);
+    } else if (spell === 'R') {
+      this.fireSkillshot(state, ctx, 'R', target, SPELL_CONFIG.R.speed, SPELL_CONFIG.R.range, SPELL_CONFIG.R.radius, SPELL_CONFIG.R.damage);
     }
   }
 
@@ -100,6 +110,33 @@ export class PlayerSystem {
       }
     }
 
+    if (player.attackMoveTarget) {
+      const nearestInRange = this.findNearestEnemyInRange(state, player.attackRange);
+      if (nearestInRange) {
+        const desiredAngle = Vec2.angleBetween(player.position, nearestInRange.position);
+        player.facingAngle = lerpAngle(player.facingAngle, desiredAngle, player.turnSpeed * dt);
+        if (player.attackCooldown <= 0) {
+          player.attackCooldown = 1 / this.getEffectiveAttackSpeed(state);
+          player.animState = 'ATTACK';
+          player.animTimer = 0.22;
+          this.spawnHomingProjectile(state, ctx, 'AA', nearestInRange, SPELL_CONFIG.AA.speed, SPELL_CONFIG.AA.radius, SPELL_CONFIG.AA.damage);
+        } else if (player.animTimer <= 0) {
+          player.animState = 'IDLE';
+        }
+        return;
+      }
+
+      const distAM = player.position.distanceTo(player.attackMoveTarget);
+      if (distAM <= STOP_EPSILON) {
+        player.position.copy(player.attackMoveTarget);
+        player.attackMoveTarget = null;
+        if (player.animTimer <= 0) player.animState = 'IDLE';
+        return;
+      }
+      this.moveTowards(state, player.attackMoveTarget, dt);
+      return;
+    }
+
     if (!player.targetPosition) {
       if (player.animTimer <= 0) player.animState = 'IDLE';
       return;
@@ -116,20 +153,71 @@ export class PlayerSystem {
     this.moveTowards(state, player.targetPosition, dt);
   }
 
-  private tryStartCast(spell: SpellKey, target: { x: number; z: number }, state: GameState): void {
+  private tryStartCast(
+    spell: SpellKey,
+    target: { x: number; z: number },
+    state: GameState,
+    ctx: SimContext
+  ): void {
     const { player } = state;
-    if (player.pendingCast || player.cooldowns[spell] > 0) return;
+    if (player.cooldowns[spell] > 0) return;
+
+    // Flash est instantané et peut être utilisé même pendant une incantation
+    if (spell === 'FLASH') {
+      this.executeFlash(target, state, ctx);
+      return;
+    }
+
+    if (player.pendingCast) return;
 
     const castTime = SPELL_CONFIG[spell].castTime;
     player.facingAngle = Vec2.angleBetween(player.position, target);
     player.targetPosition = null;
+    player.attackMoveTarget = null;
     player.pendingCast = {
       spell,
       target: new Vec2(target.x, target.z),
       remainingTime: castTime,
     };
-    player.animState = spell === 'Q' ? 'CAST_Q' : spell === 'W' ? 'CAST_W' : 'CAST_E';
-    player.animTimer = castTime + 0.12;
+    player.animState =
+      spell === 'Q' ? 'CAST_Q' : spell === 'W' ? 'CAST_W' : spell === 'E' ? 'CAST_E' : 'CAST_R';
+    player.animTimer = castTime + 0.14;
+  }
+
+  private executeFlash(target: { x: number; z: number }, state: GameState, ctx: SimContext): void {
+    const { player } = state;
+    const from = { x: player.position.x, z: player.position.z };
+    const dx = target.x - player.position.x;
+    const dz = target.z - player.position.z;
+    const dist = Math.hypot(dx, dz);
+    const maxBlink = SPELL_CONFIG.FLASH.blinkRange;
+
+    let destX = target.x;
+    let destZ = target.z;
+    if (dist > maxBlink && dist > 0) {
+      const scale = maxBlink / dist;
+      destX = player.position.x + dx * scale;
+      destZ = player.position.z + dz * scale;
+    }
+
+    const clamped = ctx.clampToArena(destX, destZ, player.radius);
+    player.position.copy(clamped);
+    player.cooldowns.FLASH = player.maxCooldowns.FLASH;
+    ctx.emit({ type: 'FLASH', from, to: { x: clamped.x, z: clamped.z } });
+  }
+
+  private findNearestEnemyInRange(state: GameState, range: number): EnemyState | null {
+    const { player, enemies } = state;
+    let best: EnemyState | null = null;
+    let bestDist = Infinity;
+    for (const enemy of enemies) {
+      const d = player.position.distanceTo(enemy.position);
+      if (d <= range + enemy.radius && d < bestDist) {
+        best = enemy;
+        bestDist = d;
+      }
+    }
+    return best;
   }
 
   private executeArcaneShift(cursorTarget: Vec2, state: GameState, ctx: SimContext): void {
@@ -203,7 +291,7 @@ export class PlayerSystem {
   private fireSkillshot(
     state: GameState,
     ctx: SimContext,
-    kind: 'Q' | 'W',
+    kind: 'Q' | 'W' | 'R',
     target: Vec2,
     speed: number,
     range: number,
@@ -235,6 +323,7 @@ export class PlayerSystem {
       damage,
       targetEnemyId: null,
       nearMissed: false,
+      hitEnemyIds: [],
     });
   }
 
@@ -264,6 +353,7 @@ export class PlayerSystem {
       damage,
       targetEnemyId: target.id,
       nearMissed: false,
+      hitEnemyIds: [],
     });
   }
 

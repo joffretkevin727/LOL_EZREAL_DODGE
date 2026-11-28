@@ -21,6 +21,7 @@ const input = new InputController(
     onCameraDrag: (dx, dy) =>
       sceneManager.cameraController.panByScreenDelta(dx, dy, simulation.state.arena.radius),
     onZoomDelta: (deltaY) => sceneManager.cameraController.addZoom(deltaY),
+    onIndicatorChange: (mode, aim) => sceneManager.setIndicator(mode, aim),
   }
 );
 

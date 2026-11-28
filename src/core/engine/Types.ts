@@ -1,8 +1,8 @@
 import { Vec2 } from '../math/Vec2';
 
-export type AnimState = 'IDLE' | 'MOVE' | 'ATTACK' | 'CAST_Q' | 'CAST_W' | 'CAST_E';
-export type SpellKey = 'Q' | 'W' | 'E';
-export type ProjectileKind = 'AA' | 'Q' | 'W' | 'E_BOLT' | 'ENEMY_BOLT';
+export type AnimState = 'IDLE' | 'MOVE' | 'ATTACK' | 'CAST_Q' | 'CAST_W' | 'CAST_E' | 'CAST_R';
+export type SpellKey = 'Q' | 'W' | 'E' | 'R' | 'FLASH';
+export type ProjectileKind = 'AA' | 'Q' | 'W' | 'E_BOLT' | 'R' | 'ENEMY_BOLT';
 export type ProjectileOwner = 'PLAYER' | 'ENEMY';
 export type EnemyKind = 'MELEE' | 'RANGED';
 export type EnemyAiState = 'CHASE' | 'WINDUP';
@@ -21,6 +21,7 @@ export interface PendingCast {
 export interface PlayerState {
   readonly position: Vec2;
   targetPosition: Vec2 | null;
+  attackMoveTarget: Vec2 | null;
   targetEnemyId: number | null;
   facingAngle: number;
   readonly radius: number;
@@ -74,6 +75,7 @@ export interface ProjectileState {
   readonly damage: number;
   readonly targetEnemyId: number | null;
   nearMissed: boolean;
+  hitEnemyIds: number[];
 }
 
 export interface TelegraphState {
@@ -89,6 +91,7 @@ export interface TelegraphState {
 
 export type SimEvent =
   | { type: 'BLINK'; from: { x: number; z: number }; to: { x: number; z: number } }
+  | { type: 'FLASH'; from: { x: number; z: number }; to: { x: number; z: number } }
   | { type: 'HIT'; x: number; z: number; damage: number; kind: ProjectileKind; isWDetonation: boolean }
   | { type: 'PLAYER_HIT'; x: number; z: number; damage: number }
   | { type: 'ENEMY_DEATH'; x: number; z: number }
@@ -113,6 +116,7 @@ export interface GameState {
 
 export type GameCommand =
   | { type: 'RIGHT_CLICK'; target: { x: number; z: number } }
+  | { type: 'ATTACK_MOVE'; target: { x: number; z: number } }
   | { type: 'STOP' }
   | { type: 'CAST'; spell: SpellKey; target: { x: number; z: number } }
   | { type: 'RESTART' };

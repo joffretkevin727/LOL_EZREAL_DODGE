@@ -184,6 +184,12 @@ export class GltfEzrealView implements AvatarView {
         fadeDuration = 0.04;
         timeScale = 1.3;
         break;
+      case 'CAST_R':
+        clipName = 'ezreal_spell4.anm';
+        loopMode = THREE.LoopOnce;
+        fadeDuration = 0.06;
+        timeScale = 1.05;
+        break;
       case 'DEAD':
         clipName = 'ezreal_death.anm';
         loopMode = THREE.LoopOnce;
