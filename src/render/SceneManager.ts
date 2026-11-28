@@ -86,7 +86,12 @@ export class SceneManager {
     pointerScreen: { x: number; y: number }
   ): void {
     this.playerAvatar.sync(state.player, dt);
-    this.entityRenderer.sync(state.enemies, state.projectiles, dt);
+    this.entityRenderer.sync(
+      state.enemies,
+      state.projectiles,
+      dt,
+      this.cameraController.camera
+    );
     this.telegraphRenderer.sync(state.telegraphs);
     this.indicatorRenderer.sync(
       this.indicatorMode,

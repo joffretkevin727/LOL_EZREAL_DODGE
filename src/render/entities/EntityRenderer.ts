@@ -5,6 +5,7 @@ interface EnemyVisual {
   group: THREE.Group;
   bodyMat: THREE.MeshStandardMaterial;
   wMarkRing: THREE.Mesh;
+  hpBarGroup: THREE.Group;
   hpFill: THREE.Mesh;
 }
 
@@ -14,12 +15,17 @@ export class EntityRenderer {
 
   constructor(private readonly scene: THREE.Scene) {}
 
-  public sync(enemies: EnemyState[], projectiles: ProjectileState[], dt: number): void {
-    this.syncEnemies(enemies, dt);
+  public sync(
+    enemies: EnemyState[],
+    projectiles: ProjectileState[],
+    dt: number,
+    camera: THREE.Camera
+  ): void {
+    this.syncEnemies(enemies, dt, camera);
     this.syncProjectiles(projectiles);
   }
 
-  private syncEnemies(enemies: EnemyState[], dt: number): void {
+  private syncEnemies(enemies: EnemyState[], dt: number, camera: THREE.Camera): void {
     const activeIds = new Set<number>();
 
     for (const enemy of enemies) {
@@ -33,6 +39,10 @@ export class EntityRenderer {
 
       vis.group.position.set(enemy.position.x, 0, enemy.position.z);
       vis.group.rotation.y = enemy.facingAngle;
+      vis.hpBarGroup.quaternion
+        .copy(vis.group.quaternion)
+        .invert()
+        .multiply(camera.quaternion);
 
       // Flash d'impact
       if (enemy.hitFlashTimer > 0) {
@@ -107,23 +117,25 @@ export class EntityRenderer {
     group.add(wMarkRing);
 
     // Barre de PV 3D (fond + remplissage)
+    const hpBarGroup = new THREE.Group();
+    hpBarGroup.position.set(0, 2.45, 0);
+
     const hpBg = new THREE.Mesh(
       new THREE.PlaneGeometry(1.44, 0.18),
       new THREE.MeshBasicMaterial({ color: 0x091428, side: THREE.DoubleSide })
     );
-    hpBg.position.set(0, 2.55, 0);
-    hpBg.rotation.x = -0.55;
-    group.add(hpBg);
+    hpBarGroup.add(hpBg);
 
     const hpFill = new THREE.Mesh(
       new THREE.PlaneGeometry(1.4, 0.13),
       new THREE.MeshBasicMaterial({ color: 0xe74c3c, side: THREE.DoubleSide })
     );
-    hpFill.position.set(0, 2.55, 0.01);
-    hpFill.rotation.x = -0.55;
-    group.add(hpFill);
+    hpFill.position.z = 0.01;
+    hpBarGroup.add(hpFill);
 
-    return { group, bodyMat, wMarkRing, hpFill };
+    group.add(hpBarGroup);
+
+    return { group, bodyMat, wMarkRing, hpFill, hpBarGroup };
   }
 
   private syncProjectiles(projectiles: ProjectileState[]): void {

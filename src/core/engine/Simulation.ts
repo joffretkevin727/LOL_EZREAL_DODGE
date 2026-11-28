@@ -6,6 +6,7 @@ import { SPELL_CONFIG } from './Config';
 import { GameCommand, GameState, SimContext, SimEvent } from './Types';
 import { WaveDirector } from './WaveDirector';
 import { Difficulty, GameMode } from './Types';
+import { getStatsForLevel, MAX_LEVEL } from './Leveling';
 
 export class Simulation implements SimContext {
   public readonly state: GameState;
@@ -22,9 +23,16 @@ export class Simulation implements SimContext {
     this.state = this.createInitialState();
   }
 
-  public startGame(mode: GameMode, difficulty: Difficulty): void {
+  public startGame(
+    mode: GameMode,
+    difficulty: Difficulty,
+    startLevel = 1,
+    autoLevelUp = true
+  ): void {
     this.state.mode = mode;
     this.state.difficulty = difficulty;
+    this.state.startLevel = Math.max(1, Math.min(MAX_LEVEL, startLevel));
+    this.state.autoLevelUp = autoLevelUp;
     this.reset();
   }
 
@@ -178,17 +186,31 @@ export class Simulation implements SimContext {
   }
 
   private createInitialState(): GameState {
+    const stats = getStatsForLevel(this.state?.startLevel ?? 1);
     return {
       tick: 0,
       elapsedTime: 0,
       phase: 'MENU',
       mode: 'SURVIVAL',
       difficulty: 'NORMAL',
+      startLevel: 1,
+      autoLevelUp: true,
       wave: 0,
       kills: 0,
       dodges: 0,
       arena: { radius: 18 },
       player: {
+        hp: stats.maxHp,
+        maxHp: stats.maxHp,
+        level: this.state?.startLevel ?? 1,
+        xp: 0,
+        xpToNext: stats.xpToNext,
+        mana: stats.maxMana,
+        maxMana: stats.maxMana,
+        manaRegen: stats.manaRegen,
+        ad: stats.ad,
+        abilityHaste: stats.abilityHaste,
+        baseAttackSpeed: stats.baseAttackSpeed,
         position: new Vec2(0, 0),
         targetPosition: null,
         attackMoveTarget: null,
@@ -197,11 +219,8 @@ export class Simulation implements SimContext {
         radius: 0.65,
         moveSpeed: 5.3,
         turnSpeed: 18,
-        hp: 650,
-        maxHp: 650,
         hitFlashTimer: 0,
         attackRange: 5.5,
-        baseAttackSpeed: 0.85,
         attackCooldown: 0,
         passiveStacks: 0,
         passiveTimer: 0,
@@ -223,5 +242,30 @@ export class Simulation implements SimContext {
       projectiles: [],
       telegraphs: [],
     };
+  }
+
+  public grantXp(amount: number): void {
+    if (!this.state.autoLevelUp) return;
+    const { player } = this.state;
+    if (player.level >= MAX_LEVEL) return;
+
+    player.xp += amount;
+    while (player.xp >= player.xpToNext && player.level < MAX_LEVEL) {
+      player.xp -= player.xpToNext;
+      player.level += 1;
+      const stats = getStatsForLevel(player.level);
+      const hpDiff = stats.maxHp - player.maxHp;
+      const manaDiff = stats.maxMana - player.maxMana;
+      player.maxHp = stats.maxHp;
+      player.hp = Math.min(player.maxHp, player.hp + Math.max(0, hpDiff));
+      player.maxMana = stats.maxMana;
+      player.mana = Math.min(player.maxMana, player.mana + Math.max(0, manaDiff));
+      player.manaRegen = stats.manaRegen;
+      player.ad = stats.ad;
+      player.baseAttackSpeed = stats.baseAttackSpeed;
+      player.abilityHaste = stats.abilityHaste;
+      player.xpToNext = stats.xpToNext;
+    }
+    if (player.level >= MAX_LEVEL) player.xp = 0;
   }
 }

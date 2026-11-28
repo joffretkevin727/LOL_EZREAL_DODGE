@@ -1,6 +1,7 @@
 import { SPELL_CONFIG, STOP_EPSILON } from '../engine/Config';
 import { EnemyState, GameCommand, GameState, SimContext, SpellKey } from '../engine/Types';
 import { Vec2, lerpAngle } from '../math/Vec2';
+import { getCooldownMultiplier } from '../engine/Leveling';
 
 export class PlayerSystem {
   public getEffectiveAttackSpeed(state: GameState): number {
@@ -18,6 +19,10 @@ export class PlayerSystem {
     player.cooldowns.R = Math.max(0, player.cooldowns.R - dt);
     player.cooldowns.FLASH = Math.max(0, player.cooldowns.FLASH - dt);
     player.hitFlashTimer = Math.max(0, player.hitFlashTimer - dt);
+
+    if (player.mana < player.maxMana) {
+      player.mana = Math.min(player.maxMana, player.mana + player.manaRegen * dt);
+    }
 
     if (player.passiveTimer > 0) {
       player.passiveTimer = Math.max(0, player.passiveTimer - dt);
@@ -65,7 +70,12 @@ export class PlayerSystem {
 
     const { spell, target } = player.pendingCast;
     player.pendingCast = null;
-    player.cooldowns[spell] = player.maxCooldowns[spell];
+    const cost = SPELL_CONFIG[spell].manaCost;
+    if (player.mana < cost) return;
+    player.mana -= cost;
+
+    const cdMult = spell === 'FLASH' ? 1 : getCooldownMultiplier(player.abilityHaste);
+    player.cooldowns[spell] = player.maxCooldowns[spell] * cdMult;
 
     if (spell === 'Q') {
       this.fireSkillshot(state, ctx, 'Q', target, SPELL_CONFIG.Q.speed, SPELL_CONFIG.Q.range, SPELL_CONFIG.Q.radius, SPELL_CONFIG.Q.damage);
@@ -98,7 +108,7 @@ export class PlayerSystem {
             player.attackCooldown = 1 / this.getEffectiveAttackSpeed(state);
             player.animState = 'ATTACK';
             player.animTimer = 0.22;
-            this.spawnHomingProjectile(state, ctx, 'AA', enemy, SPELL_CONFIG.AA.speed, SPELL_CONFIG.AA.radius, SPELL_CONFIG.AA.damage);
+            this.spawnHomingProjectile(state, ctx, 'AA', enemy, SPELL_CONFIG.AA.speed, SPELL_CONFIG.AA.radius, player.ad);
           } else if (player.animTimer <= 0) {
             player.animState = 'IDLE';
           }
@@ -119,7 +129,7 @@ export class PlayerSystem {
           player.attackCooldown = 1 / this.getEffectiveAttackSpeed(state);
           player.animState = 'ATTACK';
           player.animTimer = 0.22;
-          this.spawnHomingProjectile(state, ctx, 'AA', nearestInRange, SPELL_CONFIG.AA.speed, SPELL_CONFIG.AA.radius, SPELL_CONFIG.AA.damage);
+          this.spawnHomingProjectile(state, ctx, 'AA', nearestInRange, SPELL_CONFIG.AA.speed, SPELL_CONFIG.AA.radius, player.ad);
         } else if (player.animTimer <= 0) {
           player.animState = 'IDLE';
         }
@@ -161,6 +171,7 @@ export class PlayerSystem {
   ): void {
     const { player } = state;
     if (player.cooldowns[spell] > 0) return;
+    if (player.mana < SPELL_CONFIG[spell].manaCost) return;
 
     // Flash est instantané et peut être utilisé même pendant une incantation
     if (spell === 'FLASH') {

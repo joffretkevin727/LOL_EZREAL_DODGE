@@ -30,10 +30,18 @@ export interface PlayerState {
   readonly moveSpeed: number;
   readonly turnSpeed: number;
   hp: number;
-  readonly maxHp: number;
+  maxHp: number;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  mana: number;
+  maxMana: number;
+  manaRegen: number;
+  ad: number;
+  abilityHaste: number;
   hitFlashTimer: number;
   readonly attackRange: number;
-  readonly baseAttackSpeed: number;
+  baseAttackSpeed: number;
   attackCooldown: number;
   passiveStacks: number;
   passiveTimer: number;
@@ -108,6 +116,8 @@ export interface GameState {
   phase: GamePhase;
   mode: GameMode;
   difficulty: Difficulty;
+  startLevel: number;
+  autoLevelUp: boolean;
   wave: number;
   kills: number;
   dodges: number;
@@ -131,4 +141,5 @@ export interface SimContext {
   clampToArena(x: number, z: number, entityRadius: number): Vec2;
   grantPassiveStack(): void;
   damagePlayer(amount: number): void;
+  grantXp(amount: number): void;
 }

@@ -1,4 +1,5 @@
 import { GameState, SimEvent } from '../core/engine/Types';
+import { SPELL_CONFIG } from '../core/engine/Config';
 
 interface FloatingText {
   el: HTMLDivElement;
@@ -11,17 +12,28 @@ interface FloatingText {
 export class HudController {
   private readonly hudDebug = document.getElementById('hud-debug')!;
   private readonly hudSpells = document.getElementById('hud-spells')!;
-  private readonly hudWave = document.getElementById('hud-wave')!;
-  private readonly hudHpFill = document.getElementById('hud-hp-fill')!;
+  private readonly hudBottomDock = document.getElementById('hud-bottom-dock')!;
+  private readonly hudStats = document.getElementById('hud-stats-panel')!;
+  private readonly hudManaFill = document.getElementById('hud-mana-fill')!;
   private readonly hudHpText = document.getElementById('hud-hp-text')!;
+  private readonly hudHpFill = document.getElementById('hud-hp-fill')!;
+  private readonly hudManaText = document.getElementById('hud-mana-text')!;
+  private readonly hudWave = document.getElementById('hud-wave')!;
+
   private readonly damageLayer = document.getElementById('damage-layer')!;
   private readonly gameOverOverlay = document.getElementById('game-over-overlay')!;
   private readonly gameOverStats = document.getElementById('game-over-stats')!;
   private readonly floatingTexts: FloatingText[] = [];
+  private showSpellCosts = true;
 
   constructor(onRestart: () => void) {
     const btnRestart = document.getElementById('btn-restart')!;
     btnRestart.addEventListener('click', onRestart);
+  }
+
+  public applySettings(hudScale: number, showSpellCosts: boolean): void {
+    this.hudBottomDock.style.setProperty('--hud-scale', String(hudScale));
+    this.showSpellCosts = showSpellCosts;
   }
 
   public spawnEvents(
@@ -54,9 +66,8 @@ export class HudController {
     const inMenu = state.phase === 'MENU';
     const display = inMenu ? 'none' : '';
     this.hudDebug.style.display = display;
-    this.hudSpells.style.display = display;
     this.hudWave.style.display = display;
-    document.getElementById('hud-hp-wrap')!.style.display = display;
+    this.hudBottomDock.style.display = display;
     document.getElementById('hud-controls')!.style.display = display;
     if (inMenu) return;
     this.updateFloatingTexts(dt);
@@ -71,13 +82,17 @@ export class HudController {
     `;
 
     const passivePct = (player.passiveTimer / player.passiveDuration) * 100;
-    const slot = (keyLabel: string, name: string, cd: number) => `
-      <div class="spell-slot">
-        <span class="spell-key">${keyLabel}</span>
-        <span class="spell-name">${name}</span>
-        ${cd > 0 ? `<div class="spell-cd-overlay">${cd.toFixed(1)}</div>` : ''}
-      </div>
-    `;
+    const slot = (keyLabel: string, name: string, cd: number, manaCost: number) => {
+      const oom = manaCost > 0 && player.mana < manaCost;
+      return `
+        <div class="spell-slot ${oom ? 'oom' : ''}">
+          <span class="spell-key">${keyLabel}</span>
+          ${this.showSpellCosts && manaCost > 0 ? `<span class="spell-cost">${manaCost}</span>` : ''}
+          <span class="spell-name">${name}</span>
+          ${cd > 0 ? `<div class="spell-cd-overlay">${cd.toFixed(1)}</div>` : ''}
+        </div>
+      `;
+    };
 
     this.hudSpells.innerHTML = `
       <div class="spell-slot passive">
@@ -85,11 +100,11 @@ export class HudController {
         <span class="spell-name">${player.passiveStacks} / ${player.passiveMaxStacks}</span>
         <div class="passive-bar" style="width:${passivePct}%"></div>
       </div>
-      ${slot('A / Q', 'Tir', player.cooldowns.Q)}
-      ${slot('Z / W', 'Flux', player.cooldowns.W)}
-      ${slot('E', 'Blink', player.cooldowns.E)}
-      ${slot('R', 'Ultime', player.cooldowns.R)}
-      ${slot('D / F', 'Flash', player.cooldowns.FLASH)}
+      ${slot('A / Q', 'Tir', player.cooldowns.Q, SPELL_CONFIG.Q.manaCost)}
+      ${slot('Z / W', 'Flux', player.cooldowns.W, SPELL_CONFIG.W.manaCost)}
+      ${slot('E', 'Blink', player.cooldowns.E, SPELL_CONFIG.E.manaCost)}
+      ${slot('R', 'Ultime', player.cooldowns.R, SPELL_CONFIG.R.manaCost)}
+      ${slot('D / F', 'Flash', player.cooldowns.FLASH, SPELL_CONFIG.FLASH.manaCost)}
     `;
 
     this.hudWave.innerHTML = `
@@ -99,9 +114,28 @@ export class HudController {
       <div>Esquives : <span class="accent">${state.dodges}</span></div>
     `;
 
+    const xpPct = player.level >= 18 ? 100 : (player.xp / player.xpToNext) * 100;
+    const cdrPct = Math.round((1 - 100 / (100 + player.abilityHaste)) * 100);
+    this.hudStats.innerHTML = `
+      <div class="stats-header">
+        <span>Ezreal</span>
+        <span class="accent">Niv. ${player.level}</span>
+      </div>
+      <div class="xp-bar-bg"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
+      <div class="stats-grid">
+        <div>AD : <b>${player.ad}</b></div>
+        <div>AS : <b>${effectiveAttackSpeed.toFixed(2)}</b></div>
+        <div>AH : <b>${player.abilityHaste}</b> (${cdrPct}%)</div>
+        <div>MS : <b>${Math.round(player.moveSpeed * 65)}</b></div>
+      </div>
+    `;
+
+    const manaPct = Math.max(0, (player.mana / player.maxMana) * 100);
     const hpPct = Math.max(0, (player.hp / player.maxHp) * 100);
     this.hudHpFill.style.width = `${hpPct}%`;
-    this.hudHpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp} PV`;
+    this.hudHpText.textContent = `${Math.floor(player.hp)} / ${player.maxHp}`;
+    this.hudManaFill.style.width = `${manaPct}%`;
+    this.hudManaText.textContent = `${Math.floor(player.mana)} / ${player.maxMana} (+${player.manaRegen}/s)`;
 
     if (state.phase === 'GAME_OVER') {
       this.gameOverOverlay.classList.add('visible');

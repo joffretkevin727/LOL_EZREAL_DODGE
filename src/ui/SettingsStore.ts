@@ -5,6 +5,8 @@ export interface GameSettings {
   cameraLockedDefault: boolean;
   edgeScrollSpeed: number;
   shadowsEnabled: boolean;
+  hudScale: number;
+  showSpellCosts: boolean;
 }
 
 const STORAGE_KEY = 'lol_ezreal_dodge_settings_v1';
@@ -14,6 +16,8 @@ const DEFAULT_SETTINGS: GameSettings = {
   cameraLockedDefault: true,
   edgeScrollSpeed: 24,
   shadowsEnabled: true,
+  hudScale: 1.0,
+  showSpellCosts: true,
 };
 
 export class SettingsStore {

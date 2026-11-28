@@ -10,11 +10,36 @@
     <div id="damage-layer"></div>
     <div id="hud-debug"></div>
     <div id="hud-wave"></div>
-    <div id="hud-hp-wrap">
-      <div id="hud-hp-fill"></div>
-      <div id="hud-hp-text"></div>
+    <div id="hud-bottom-dock">
+      <div id="hud-stats-panel" class="hud-box"></div>
+
+      <div id="hud-center-panel" class="hud-box">
+        <div id="hud-spells"></div>
+        <div class="resource-bar">
+          <div id="hud-hp-fill"></div>
+          <div id="hud-hp-text" class="resource-text"></div>
+        </div>
+        <div class="resource-bar">
+          <div id="hud-mana-fill"></div>
+          <div id="hud-mana-text" class="resource-text"></div>
+        </div>
+      </div>
+
+      <div id="hud-items-panel" class="hud-box">
+        <div class="items-grid">
+          <div class="item-slot">1</div>
+          <div class="item-slot">2</div>
+          <div class="item-slot">3</div>
+          <div class="item-slot">4</div>
+          <div class="item-slot">5</div>
+          <div class="item-slot">6</div>
+        </div>
+        <div class="items-footer">
+          <span>Objets (bientôt)</span>
+          <span>0 G</span>
+        </div>
+      </div>
     </div>
-    <div id="hud-spells"></div>
     <div id="game-over-overlay">
       <h1>DÉFAITE</h1>
       <div id="game-over-stats"></div>
@@ -60,6 +85,15 @@
             <button class="option-card" data-diff="HARD"><strong>Difficile</strong><span>Rapide</span></button>
             <button class="option-card" data-diff="CHALLENGER"><strong>Challenger</strong><span>Intense</span></button>
           </div>
+        </div>
+
+        <div class="setting-row" style="padding: 6px 0;">
+          <label for="menu-start-level">Niveau de départ (<span id="menu-start-level-val" class="accent">1</span>)</label>
+          <input id="menu-start-level" type="range" min="1" max="18" value="1" />
+        </div>
+        <div class="setting-row" style="padding: 6px 0; border-bottom: none;">
+          <label for="menu-auto-level">Augmenter de niveau en partie (max 18)</label>
+          <input id="menu-auto-level" type="checkbox" checked />
         </div>
 
         <div class="menu-actions">
@@ -108,6 +142,15 @@
         <div class="setting-row">
           <label for="set-shadows">Ombres dynamiques</label>
           <input id="set-shadows" type="checkbox" />
+        </div>
+
+        <div class="setting-row">
+          <label for="set-hudscale">Taille du HUD (<span id="set-hudscale-val">100%</span>)</label>
+          <input id="set-hudscale" type="range" min="0.7" max="1.3" step="0.05" />
+        </div>
+        <div class="setting-row">
+          <label for="set-spellcosts">Afficher le coût en mana des sorts</label>
+          <input id="set-spellcosts" type="checkbox" />
         </div>
 
         <div class="menu-actions">

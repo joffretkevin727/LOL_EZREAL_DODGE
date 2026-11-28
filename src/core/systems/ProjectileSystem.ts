@@ -118,6 +118,7 @@ export class ProjectileSystem {
       enemy.wMarkTimer = 0;
       detonated = true;
       totalDamage += SPELL_CONFIG.W.bonusDamage;
+      player.mana = Math.min(player.maxMana, player.mana + SPELL_CONFIG.W.manaRefund);
       ctx.grantPassiveStack();
       ctx.emit({
         type: 'W_DETONATE',
@@ -150,6 +151,7 @@ export class ProjectileSystem {
     });
 
     if (enemy.hp <= 0) {
+      ctx.grantXp(enemy.kind === 'MELEE' ? 70 : 55);
       const idx = state.enemies.findIndex((e) => e.id === enemy.id);
       if (idx !== -1) state.enemies.splice(idx, 1);
       if (player.targetEnemyId === enemy.id) player.targetEnemyId = null;

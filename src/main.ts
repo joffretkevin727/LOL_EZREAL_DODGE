@@ -33,14 +33,15 @@ const input = new InputController(
 function applySettings(s: GameSettings): void {
   input.quickCastMode = s.quickCastMode;
   sceneManager.applySettings(s.shadowsEnabled, s.edgeScrollSpeed);
+  hud.applySettings(s.hudScale, s.showSpellCosts);
 }
 
 applySettings(settingsStore.current);
 
 const menuController = new MenuController(settingsStore, {
-  onStartGame: (mode, difficulty) => {
+  onStartGame: (mode, difficulty, startLevel, autoLevelUp) => {
     sceneManager.cameraController.isLocked = settingsStore.current.cameraLockedDefault;
-    simulation.startGame(mode, difficulty);
+    simulation.startGame(mode, difficulty, startLevel, autoLevelUp);
   },
   onResume: () => simulation.setPhase('PLAYING'),
   onRestart: () => simulation.reset(),

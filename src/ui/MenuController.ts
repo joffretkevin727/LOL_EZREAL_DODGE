@@ -2,7 +2,7 @@ import { Difficulty, GameMode, GamePhase } from '../core/engine/Types';
 import { GameSettings, QuickCastMode, SettingsStore } from './SettingsStore';
 
 export interface MenuCallbacks {
-  onStartGame: (mode: GameMode, difficulty: Difficulty) => void;
+  onStartGame: (mode: GameMode, difficulty: Difficulty, startLevel: number, autoLevelUp: boolean) => void;
   onResume: () => void;
   onRestart: () => void;
   onReturnToMenu: () => void;
@@ -37,6 +37,24 @@ export class MenuController {
   }
 
   private bindMainMenu(): void {
+
+    const startLvlInput = document.getElementById('menu-start-level') as HTMLInputElement;
+    const startLvlVal = document.getElementById('menu-start-level-val')!;
+    const autoLvlCheck = document.getElementById('menu-auto-level') as HTMLInputElement;
+
+    startLvlInput.addEventListener('input', () => {
+      startLvlVal.textContent = startLvlInput.value;
+    });
+
+    document.getElementById('btn-play')!.addEventListener('click', () => {
+      this.callbacks.onStartGame(
+        this.selectedMode,
+        this.selectedDifficulty,
+        Number(startLvlInput.value),
+        autoLvlCheck.checked
+      );
+    });
+
     this.mainMenu.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.selectedMode = btn.dataset.mode as GameMode;
@@ -54,7 +72,7 @@ export class MenuController {
     });
 
     document.getElementById('btn-play')!.addEventListener('click', () => {
-      this.callbacks.onStartGame(this.selectedMode, this.selectedDifficulty);
+      this.callbacks.onStartGame(this.selectedMode, this.selectedDifficulty, Number(startLvlInput.value), autoLvlCheck.checked);
     });
 
     document.getElementById('btn-open-settings')!.addEventListener('click', () => {
@@ -89,6 +107,9 @@ export class MenuController {
   }
 
   private bindSettingsModal(): void {
+    const hudScaleRange = document.getElementById('set-hudscale') as HTMLInputElement;
+    const hudScaleVal = document.getElementById('set-hudscale-val')!;
+    const spellCostsCheck = document.getElementById('set-spellcosts') as HTMLInputElement;
     const castSelect = document.getElementById('set-quickcast') as HTMLSelectElement;
     const camLockCheck = document.getElementById('set-camlock') as HTMLInputElement;
     const edgeSpeedRange = document.getElementById('set-edgespeed') as HTMLInputElement;
@@ -101,8 +122,11 @@ export class MenuController {
         cameraLockedDefault: camLockCheck.checked,
         edgeScrollSpeed: Number(edgeSpeedRange.value),
         shadowsEnabled: shadowsCheck.checked,
+        hudScale: Number(hudScaleRange.value),
+        showSpellCosts: spellCostsCheck.checked,
       });
       edgeSpeedVal.textContent = `${updated.edgeScrollSpeed}`;
+      hudScaleVal.textContent = `${Math.round(updated.hudScale * 100)}%`;
       this.callbacks.onSettingsChanged(updated);
     };
 
@@ -110,6 +134,8 @@ export class MenuController {
     camLockCheck.addEventListener('change', apply);
     edgeSpeedRange.addEventListener('input', apply);
     shadowsCheck.addEventListener('change', apply);
+    hudScaleRange.addEventListener('input', apply);
+    spellCostsCheck.addEventListener('change', apply);
 
     document.getElementById('btn-close-settings')!.addEventListener('click', () => {
       this.settingsModal.classList.remove('visible');
@@ -128,5 +154,8 @@ export class MenuController {
     (document.getElementById('set-edgespeed') as HTMLInputElement).value = String(s.edgeScrollSpeed);
     document.getElementById('set-edgespeed-val')!.textContent = String(s.edgeScrollSpeed);
     (document.getElementById('set-shadows') as HTMLInputElement).checked = s.shadowsEnabled;
+    (document.getElementById('set-hudscale') as HTMLInputElement).value = String(s.hudScale);
+    document.getElementById('set-hudscale-val')!.textContent = `${Math.round(s.hudScale * 100)}%`;
+    (document.getElementById('set-spellcosts') as HTMLInputElement).checked = s.showSpellCosts;
   }
 }
